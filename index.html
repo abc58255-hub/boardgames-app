@@ -1145,26 +1145,31 @@ function ownedLine(g) {
 const imgOf = g => g.image ?? collOf(g)?.image ?? null;
 const thumb = (g, cls) => { const src = imgOf(g); return src && src.startsWith("https://") ? `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy">` : `<span class="${cls} noimg">${esc(g.name_ko.slice(0, 1))}</span>`; };
 
+// 묶음은 내가 정한 상태로 나눈다 (살 수 있는지는 카드의 상태 줄에 보여 준다)
 const STAGES = [
-  ["now", "지금 결정", "펀딩·선주문 진행 중", false],
+  ["now", "지금 결정", "펀딩·선주문 진행 중, 아직 안 삼", false],
+  ["buy", "살 것", "구매예정", false],
+  ["think", "고민 중", "미분류 · 보류", false],
   ["ship", "배송 대기", "샀고 받기를 기다리는 중", false],
-  ["review", "검토 중", "지금 살 수 있는 관심 게임", false],
-  ["wait", "기다리는 중", "한국어판·일정 미정", false],
   ["got", "보유", "가지고 있는 게임", false],
   ["no", "안 살 게임", "미구매로 정한 게임", true]
 ];
 function stageOf(g) {
+  const wantsExp = g.expansions.some(x => x.decision === "구매예정");
   if (g.decision === "구매완료" || (g.decision === "보유" && g.expansions.some(x => x.decision === "구매완료"))) return "ship";
   if (g.decision === "미구매") return "no";
-  if (liveFund(g)) return "now";
-  const wantsExp = g.expansions.some(x => x.decision === "구매예정");
   if (g.decision === "보유" && !wantsExp) return "got";
+  if (liveFund(g)) return "now";
+  if (g.decision === "구매예정" || g.decision === "보유") return "buy";
+  return "think";
+}
+// 아직 살 수 없음: 가격이 없거나 절판·입고 대기, 또는 펀딩 예정
+const notBuyable = g => {
   const priced = g.decision === "보유"
     ? g.expansions.some(x => x.decision === "구매예정" && x.price_krw != null)
-    : g.editions.some(e => e.price_krw != null && !/절판|품절|입고 예정/.test(e.availability ?? ""));  // 재입고를 기다리는 중이면 아직 못 삼
-  if (!priced || g.fundings.some(f => f.korean && f.status === "예정")) return "wait";
-  return "review";
-}
+    : g.editions.some(e => e.price_krw != null && !/절판|품절|입고 예정/.test(e.availability ?? ""));
+  return !priced || g.fundings.some(f => f.korean && f.status === "예정");
+};
 function statusLine(g) {
   const st = stageOf(g), f = liveFund(g), parts = [];
   if (st === "ship") {
@@ -1177,7 +1182,7 @@ function statusLine(g) {
     if (xs) parts.push(`확장 ${xs}개`);
   } else if (f) {
     parts.push(`${f.platform.replace(/\s*\(.*\)$/, "")} ${f.end ? (days(f.end) <= 0 ? "오늘 마감" : `D-${days(f.end)} 마감`) : "진행 중"}`, priceText(g));
-  } else if (st === "wait") {
+  } else if (st !== "no" && notBuyable(g)) {
     const soon = g.fundings.find(x => x.korean && x.status === "예정");
     const restock = [...g.editions, ...g.expansions].map(x => x.availability ?? "").find(t => /입고 예정/.test(t));
     const ended = g.fundings.find(x => x.korean && x.status === "종료");
