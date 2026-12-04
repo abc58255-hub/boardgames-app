@@ -594,7 +594,7 @@ function expRow(g, x) {
     <div class="xinfo"><strong>${esc(x.name)}</strong>
       <span class="small"><span class="price">${x.price_krw == null ? "가격 미정" : won(x.price_krw)}</span>${x.availability ? ` · ${esc(x.availability)}` : ""}</span>
       ${x.solo_value ? `<span class="small">${esc(x.solo_value)}</span>` : ""}</div>
-    <select class="statesel ${DCLASS[cur] || "d-none"}" data-xsel data-xg="${g.id}" data-xn="${esc(x.name)}" aria-label="${esc(x.name)} 상태">${["미분류", ...XD].map(d => `<option value="${d}"${cur === d ? " selected" : ""}>${d === "구매완료" ? "구매완료 (배송 대기)" : d}</option>`).join("")}</select>
+    <select class="statesel ${DCLASS[cur] || "d-none"}" data-xsel data-xg="${g.id}" data-xn="${esc(x.name)}" aria-label="${esc(x.name)} 상태">${["미분류", ...XD].map(d => `<option value="${d}"${cur === d ? " selected" : ""}>${d === "구매완료" ? "구매완료 (배송 대기)" : d}</option>${d === "구매완료" && x.bundle && cur !== "구매완료" ? `<option value="구매완료:묶음">구매완료 · 묶음 전체 (${esc(x.bundle)})</option>` : ""}`).join("")}</select>
   </div>`;
 }
 // 내 확장: 가진 것·오는 것·사려는 것을 한눈에 (구매 옵션과 따로)
@@ -846,7 +846,7 @@ async function saveChange(id, apply) {
 
 // 이 확장이 들어 있는 주문 (이름 앞부분으로 찾음)
 const xcore = n => n.split(" (")[0].replace(/ 확장$/, "");
-const coversX = (o, x) => o.package === x.name || (x.bundle && o.package?.startsWith(x.bundle)) || (o.includes || []).some(n => n.includes(xcore(x.name)));
+const coversX = (o, x) => o.package === x.name || (o.includes || []).some(n => n.includes(xcore(x.name)));
 const saveDecision = (id, d) => saveChange(id, g => {
   if (g.decision === d) return null;
   const prev = g.decision; g.decision = d;
@@ -866,6 +866,7 @@ const saveDecision = (id, d) => saveChange(id, g => {
   return `분류 변경: ${prev} → ${d}${note}`;
 });
 const saveExpansion = (id, name, d) => saveChange(id, g => {
+  const asBundle = d === "구매완료:묶음"; if (asBundle) d = "구매완료";
   const x = g.expansions.find(x => x.name === name);
   if (!x) throw new Error("저장소에서 이 확장을 찾지 못했어요.");
   const prev = x.decision ?? "미분류";
@@ -878,11 +879,11 @@ const saveExpansion = (id, name, d) => saveChange(id, g => {
   let note = "";
   if (d === "구매완료" && !(g.orders || []).some(o => coversX(o, x))) {
     const f = liveFund(g);
-    const tier = x.bundle && g.fundings.flatMap(f => f.tiers).find(t => t.name === x.bundle);
-    const members = x.bundle ? g.expansions.filter(e => e.bundle === x.bundle) : [x];
+    const tier = asBundle && x.bundle && g.fundings.flatMap(f => f.tiers).find(t => t.name === x.bundle);
+    const members = tier ? g.expansions.filter(e => e.bundle === x.bundle) : [x];
     members.forEach(e => { e.decision = "구매완료"; });
-    (g.orders ??= []).unshift({ date: payDate(f), type: "확장", package: x.bundle ?? x.name, includes: members.map(e => e.name), paid_krw: tier ? tier.price_krw : x.price_krw ?? null, where: f?.platform ?? null, delivery: f?.estimated_delivery ?? null, received: false });
-    note = ` · 결제일 ${payDate(f)} 기록${x.bundle ? ` (묶음 '${x.bundle}' ${members.length}종)` : ""}`;
+    (g.orders ??= []).unshift({ date: payDate(f), type: "확장", package: tier ? x.bundle : x.name, includes: members.map(e => e.name), paid_krw: tier ? tier.price_krw : x.price_krw ?? null, where: f?.platform ?? null, delivery: f?.estimated_delivery ?? null, received: false });
+    note = ` · 결제일 ${payDate(f)} 기록${tier ? ` (묶음 '${x.bundle}' ${members.length}종)` : ""}`;
   }
   return `확장 '${name}' 분류: ${prev} → ${d}${note}`;
 });
