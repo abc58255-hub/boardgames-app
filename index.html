@@ -339,7 +339,11 @@ ul.reasons.detailed { gap: 10px; }
 .tip { margin: 0; background: var(--accent-soft); border-radius: 8px; padding: 10px 14px; line-height: 1.7; }
 .tip strong { color: var(--accent); margin-right: 6px; }
 .dhero { width: 132px; aspect-ratio: 1; object-fit: contain; border-radius: 10px; background: var(--paper); flex: none; }
-.d-top { display: flex; gap: 14px; align-items: flex-start; }
+.d-top { display: flex; gap: 14px; align-items: flex-end; }
+.d-head .tags { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-top: 4px; }
+.d-head .tags::-webkit-scrollbar { display: none; }
+.d-head .tags .tag { flex: none; white-space: nowrap; }
+.dupd { margin-left: auto; color: var(--muted); }
 .d-id { display: grid; gap: 3px; min-width: 0; align-content: start; padding-top: 40px; }
 .dfacts { margin: 0; font-size: .82rem; color: var(--muted); line-height: 1.45; }
 .d-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
@@ -949,7 +953,6 @@ function detail(g) {
     ${own ? "" : `<p class="price-line">${focusPrice(g).label} <strong>${priceValue(g)}</strong>${OWNED.includes(g.decision) ? "" : (() => { const e = g.editions.find(e => e.price_krw === shownPrice(g) && e.price_krw != null); return e ? ` <span class="small">${esc(e.name)}${e.checked ? ` · ${e.checked} 확인` : ""}</span>` : ""; })()}</p>`}
     ${b.mechanics.length ? `<div class="tags">${b.mechanics.map(m => `<span class="tag">${esc(m)}</span>`).join("")}</div>` : ""}
     ${ownedLine(g) ? `<p class="small owned-line">${esc(ownedLine(g))}</p>` : ""}
-    <div class="meta">${pill(g.decision)}${g.suggestion ? `<span>Claude 제안: ${esc(g.suggestion)}</span>` : ""}<span>업데이트 ${g.updated}</span></div>
     ${decisionBar(g)}
   </header>
 
@@ -1044,7 +1047,7 @@ const setToken = t => { try { t ? localStorage.setItem("gh-token", t) : localSto
 let pendingDecision = null;
 
 function decisionBar(g) {
-  return `<div class="decide"><label class="small decide-label" for="dsel">본판 상태</label><select id="dsel" class="statesel ${DCLASS[g.decision] || "d-none"}" data-decsel>${DECISIONS.map(d => `<option${g.decision === d ? " selected" : ""}>${d}</option>`).join("")}</select></div>
+  return `<div class="decide"><select aria-label="본판 상태" id="dsel" class="statesel ${DCLASS[g.decision] || "d-none"}" data-decsel>${DECISIONS.map(d => `<option${g.decision === d ? " selected" : ""}>${d}</option>`).join("")}</select>${g.suggestion && g.decision === "미분류" ? `<span class="small">Claude 제안 ${esc(g.suggestion)}</span>` : ""}<span class="small dupd">업데이트 ${g.updated.slice(5).replace("-", "/")}</span></div>
     <p class="status" id="status" aria-live="polite"></p>`;
 }
 
