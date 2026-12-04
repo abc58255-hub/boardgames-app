@@ -452,6 +452,8 @@ ul.reasons.detailed { gap: 10px; }
 .pfbest { white-space: nowrap; }
 .pfname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pfres { display: grid; gap: 8px; }
+.botadd { justify-self: start; border-style: dashed; }
+.pvs { font-weight: 500; color: var(--muted); }
 .pfres:empty { display: none; }
 .pfres .kind { justify-self: start; }
 .pfcoop button.win[aria-pressed="true"] { background: var(--accent); }
@@ -623,6 +625,7 @@ tr.group th { background: var(--paper); color: var(--ink); font-size: .85rem; fo
             <div class="addp"><input id="pf-newname" placeholder="이름" autocomplete="off" enterkeyhint="done" aria-label="함께한 사람 이름"><button type="button" class="mchip madd" data-paddp>추가</button></div>
             <div id="pf-recent" class="mchips"></div>
           </div>
+          <button type="button" id="pf-botadd" class="mchip madd botadd" data-pbot hidden>＋ 오토마 점수</button>
           <div id="pf-result" class="pfres"></div>
         </section>
         <div id="pf-gstats" class="pfstats"></div>
@@ -1301,10 +1304,10 @@ const SIZE_LABEL = { "1x1": "작게", "2x1": "가로", "1x2": "세로", "2x2": "
 const gameNames = () => [...new Set([...GAMES.map(g => g.name_ko), ...(COLL?.games || []).map(g => g.name)])].sort((a, b) => a.localeCompare(b, "ko"));
 const gameImage = name => GAMES.find(g => g.name_ko === name)?.image ?? (COLL?.games || []).find(g => g.name === name)?.image ?? null;
 const remembered = k => { try { return JSON.parse(store.get(k, "[]")); } catch { return []; } };
-const remember = (k, v) => { v = (v ?? "").trim(); if (!v || v === "나") return; store.set(k, JSON.stringify([v, ...remembered(k).filter(x => x !== v)].slice(0, 30))); };
+const remember = (k, v) => { v = (v ?? "").trim(); if (!v || v === "나" || v === "오토마") return; store.set(k, JSON.stringify([v, ...remembered(k).filter(x => x !== v)].slice(0, 30))); };
 const recentPlayers = () => {
   const n = {};
-  for (const p of PLAYS) for (const x of p.players || []) if (x.name !== "나") n[x.name] = (n[x.name] || 0) + 1;
+  for (const p of PLAYS) for (const x of p.players || []) if (x.name !== "나" && x.name !== BOT) n[x.name] = (n[x.name] || 0) + 1;
   return [...new Set([...Object.entries(n).sort((a, b) => b[1] - a[1]).map(([k]) => k), ...remembered("p-people")])].slice(0, 20);
 };
 const stars = r => r ? `<span class="stars" aria-label="별점 ${r}점">${"★".repeat(r)}<span class="off">${"★".repeat(5 - r)}</span></span>` : "";
@@ -1322,8 +1325,9 @@ function playCard(p) {
   // 경쟁: 순위표, 협력·솔플: 이름만 한 줄
   const ranked = m === "compete" && ps.length > 1 && ps.some(x => x.rank || typeof x.score === "number") ? [...ps].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99) || (b.score ?? -1e9) - (a.score ?? -1e9)) : null;
   const people = ranked ? `<ol class="pboard">${ranked.map(x => `<li class="${w.has(x.name) ? "win" : ""}"><span class="pr">${x.rank ?? "·"}</span><span class="pn">${esc(x.name)}</span><span class="psc">${typeof x.score === "number" ? x.score : ""}</span></li>`).join("")}</ol>`
-    : ps.length > 1 ? `<p class="pwith">함께: ${ps.filter(x => x.name !== "나").map(x => esc(x.name)).join(", ")}</p>` : "";
-  const myScore = m === "solo" && typeof ps[0]?.score === "number" ? `<span class="pmy">${ps[0].score}점</span>` : "";
+    : ps.filter(x => x.name !== "나" && x.name !== BOT).length ? `<p class="pwith">함께: ${ps.filter(x => x.name !== "나" && x.name !== BOT).map(x => esc(x.name)).join(", ")}</p>` : "";
+  const bot = m === "solo" ? ps.find(x => x.name === BOT) : null, me = ps.find(x => x.name === "나");
+  const myScore = m === "solo" && typeof me?.score === "number" ? `<span class="pmy">${me.score}점${bot && typeof bot.score === "number" ? ` <span class="pvs">: ${bot.score} 🤖</span>` : ""}</span>` : "";
   return `<article class="pcard${ph.length ? " has-photos" : ""}">
     ${ph.length ? collage(ph, p.layout) : imgTag(gameImage(p.game), 'class="pphoto"') || `<span class="pphoto noimg">${esc((p.game || "?").slice(0, 1))}</span>`}
     <div class="pinfo">
@@ -1399,6 +1403,11 @@ const renderDays = () => { const v = document.getElementById("pf-date").value; d
 const renderPlaces = () => { const cur = document.getElementById("pf-place").value.trim(); document.getElementById("pf-placeq").innerHTML = places().map(n => `<button type="button" class="chip fchip" data-pplace="${esc(n)}" aria-pressed="${n === cur}">${esc(n)}</button>`).join(""); };
 
 // ---- 플레이 방식: 경쟁(순위) · 협력(성공/실패) · 솔플(승리/패배 또는 성공/실패) ----
+const BOT = "오토마";
+const automaMap = () => { try { return JSON.parse(store.get("p-automa", "{}")); } catch { return {}; } };
+const hasBot = () => pform.players.some(p => p.name === BOT);
+// 솔플 + 오토마 점수가 둘 다 있으면 승리/패배를 자동으로
+const autoSolo = () => { if (pform.mode !== "solo" || !hasBot()) return; const me = numScore(pform.players.find(p => p.name === "나") ?? {}), bot = numScore(pform.players.find(p => p.name === BOT)); if (me == null || bot == null || me === bot) return; pform.soloKind = "win"; pform.result = me > bot ? "승리" : "패배"; };
 const modeOf = p => p.mode ?? (p.result ? "coop" : (p.players || []).length <= 1 ? "solo" : "compete");
 const SOLO_KIND = { win: ["승리", "패배"], pass: ["성공", "실패"] };
 const soloKindOf = (game, result) => ["성공", "실패"].includes(result) ? "pass" : ["승리", "패배"].includes(result) ? "win" : (() => { try { return JSON.parse(store.get("p-solokind", "{}"))[game] ?? "win"; } catch { return "win"; } })();
@@ -1423,12 +1432,13 @@ function renderPlayerRows() {
   const best = n => { const sc = PLAYS.filter(x => x.game === game).map(x => x.players?.find(y => y.name === n)?.score).filter(v => typeof v === "number"); return sc.length ? Math.max(...sc) : null; };
   document.getElementById("pf-players").innerHTML = pform.players.map((p, i) => `<div class="pfrow${m === "compete" ? " ranked" : ""}">
     ${m === "compete" ? (ar ? `<span class="prank auto">${ar[i]}위</span>` : `<button type="button" class="prank" data-prank="${i}" aria-label="${esc(p.name)} 순위">${p.rank ? p.rank + "위" : "순위"}</button>`) : ""}
-    <span class="pfwho"><span class="pfav" aria-hidden="true">${esc(p.name.slice(0, 1))}</span><span><span class="pfname">${esc(p.name)}</span>${best(p.name) != null ? `<span class="pfbest">최고 ${best(p.name)}점</span>` : ""}</span></span>
+    <span class="pfwho"><span class="pfav" aria-hidden="true">${p.name === BOT ? "🤖" : esc(p.name.slice(0, 1))}</span><span><span class="pfname">${esc(p.name)}</span>${best(p.name) != null ? `<span class="pfbest">최고 ${best(p.name)}점</span>` : ""}</span></span>
     ${m === "coop" ? "<span></span>" : `<span class="pscorebox"><input class="pscore" type="number" inputmode="decimal" placeholder="점수" value="${esc(p.score)}" data-pscore="${i}" aria-label="${esc(p.name)} 점수"></span>`}
     ${p.name === "나" ? "<span></span>" : `<button type="button" class="pfx" data-prem="${i}" aria-label="${esc(p.name)} 빼기">×</button>`}
   </div>`).join("");
   const have = new Set(pform.players.map(p => p.name));
   document.getElementById("pf-addwrap").hidden = m === "solo";
+  document.getElementById("pf-botadd").hidden = m !== "solo" || hasBot();
   document.getElementById("pf-recent").innerHTML = recentPlayers().filter(n => !have.has(n)).map(n => `<button type="button" class="chip fchip" data-padd="${esc(n)}">+ ${esc(n)}</button>`).join("");
 }
 function renderStars() {
@@ -1436,9 +1446,12 @@ function renderStars() {
 }
 function renderMode() {
   document.querySelectorAll("[data-pmode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.pmode === pform.mode));
+  renderResult(); renderPlayerRows();
+}
+function renderResult() {
+  autoSolo();
   const opts = pform.mode === "coop" ? ["성공", "실패"] : pform.mode === "solo" ? SOLO_KIND[pform.soloKind] : null;
   document.getElementById("pf-result").innerHTML = opts ? `${pform.mode === "solo" ? `<div class="mseg kind" role="group" aria-label="결과 종류"><button type="button" data-pkind="win" aria-pressed="${pform.soloKind === "win"}">승리 / 패배</button><button type="button" data-pkind="pass" aria-pressed="${pform.soloKind === "pass"}">성공 / 실패</button></div>` : ""}<div class="pfcoop">${opts.map((r, k) => `<button type="button" class="${k ? "lose" : "win"}" data-presult="${r}" aria-pressed="${pform.result === r}">${r}</button>`).join("")}</div>` : "";
-  renderPlayerRows();
 }
 function renderGameBits() {
   const name = document.getElementById("pf-game").value.trim();
@@ -1495,6 +1508,7 @@ function openPlayForm(id, presetGame) {
   document.getElementById("pf-place").value = p?.place ?? "";
   document.getElementById("pf-games").innerHTML = gameNames().map(n => `<option value="${esc(n)}"></option>`).join("");
   renderPlaces(); renderDays();
+  if (!p && pform.mode === "solo" && automaMap()[presetGame ?? ""]) pform.players.push({ name: BOT, score: "" });
   renderMode(); renderStars(); renderGameBits(); renderCollageEditor(); renderTimer();
   document.getElementById("pform").hidden = false;
   document.body.classList.add("noscroll");
@@ -1596,7 +1610,7 @@ document.getElementById("pform").addEventListener("click", e => {
   if (e.target.closest("[data-paddp]")) {
     const inp = document.getElementById("pf-newname");
     const n = inp.value.trim(); if (n) { remember("p-people", n); if (!pform.players.some(p => p.name === n)) pform.players.push({ name: n, score: "" }); }
-    inp.value = ""; if (pform.mode === "solo" && pform.players.length > 1) pform.mode = "compete"; return renderMode();
+    inp.value = ""; if (pform.mode === "solo" && pform.players.some(p => p.name !== "나" && p.name !== BOT)) pform.mode = "compete"; return renderMode();
   }
   const rm = e.target.closest("[data-prem]"); if (rm) { pform.players.splice(Number(rm.dataset.prem), 1); return renderPlayerRows(); }
   const st = e.target.closest("[data-star]"); if (st) { const n = Number(st.dataset.star); pform.rating = pform.rating === n ? 0 : n; return renderStars(); }
@@ -1605,7 +1619,8 @@ document.getElementById("pform").addEventListener("click", e => {
   const mi = e.target.closest("[data-pmin]"); if (mi) { const el = document.getElementById("pf-min"); el.value = Math.max(0, (Number(el.value) || 0) + Number(mi.dataset.pmin)); return; }
   const dy = e.target.closest("[data-pday]"); if (dy) { const t = new Date(TODAY + "T00:00:00"); t.setDate(t.getDate() + Number(dy.dataset.pday)); document.getElementById("pf-date").value = t.toLocaleDateString("sv-SE"); return renderDays(); }
   const pl = e.target.closest("[data-pplace]"); if (pl) { const el = document.getElementById("pf-place"); el.value = el.value === pl.dataset.pplace ? "" : pl.dataset.pplace; return renderPlaces(); }
-  const md = e.target.closest("[data-pmode]"); if (md) { pform.mode = md.dataset.pmode; pform.result = null; if (pform.mode === "solo") pform.players = pform.players.filter(p => p.name === "나").slice(0, 1).concat(pform.players.some(p => p.name === "나") ? [] : [{ name: "나", score: "" }]); return renderMode(); }
+  const md = e.target.closest("[data-pmode]"); if (md) { pform.mode = md.dataset.pmode; pform.result = null; if (pform.mode === "solo") pform.players = [pform.players.find(p => p.name === "나") ?? { name: "나", score: "" }, ...pform.players.filter(p => p.name === BOT)]; return renderMode(); }
+  if (e.target.closest("[data-pbot]")) { pform.players.push({ name: BOT, score: "" }); pform.soloKind = "win"; return renderMode(); }
   const kd = e.target.closest("[data-pkind]"); if (kd) { pform.soloKind = kd.dataset.pkind; pform.result = null; return renderMode(); }
   const rk = e.target.closest("[data-prank]"); if (rk) { const p = pform.players[Number(rk.dataset.prank)]; p.rank = (p.rank ?? 0) >= pform.players.length ? null : (p.rank ?? 0) + 1; return renderPlayerRows(); }
   const tm = e.target.closest("[data-ptimer]"); if (tm) { const t = tGet(); if (tm.dataset.ptimer === "reset") tSet({ start: null, acc: 0 }); else tSet(t.start ? { start: null, acc: tElapsed(t) } : { start: Date.now(), acc: t.acc }); return renderTimer(); }
@@ -1617,8 +1632,9 @@ document.getElementById("pform").addEventListener("click", e => {
   const dp = e.target.closest("[data-pphdel]");
   if (dp) { const [ph] = pform.photos.splice(Number(dp.dataset.i), 1); if (ph.path) pform.removed.push(ph.path); if (ph.url) URL.revokeObjectURL(ph.url); applyLayout(); return renderCollageEditor(); }
 });
+document.getElementById("pform").addEventListener("change", e => { if (e.target.dataset.pscore != null && pform.mode === "compete") renderPlayerRows(); });
 document.getElementById("pform").addEventListener("input", e => {
-  if (e.target.dataset.pscore != null) pform.players[Number(e.target.dataset.pscore)].score = e.target.value;
+  if (e.target.dataset.pscore != null) { pform.players[Number(e.target.dataset.pscore)].score = e.target.value; if (pform.mode === "solo") renderResult(); }
   if (e.target.id === "pf-game") renderGameBits();
   if (e.target.id === "pf-place") renderPlaces();
   if (e.target.id === "pf-date") renderDays();
@@ -1668,7 +1684,7 @@ document.getElementById("playform").addEventListener("submit", e => {
     created: old?.created ?? new Date().toISOString(),
     ...(old ? { edited: new Date().toISOString() } : {})
   };
-  if (pform.mode === "solo" && game) { try { const k = JSON.parse(store.get("p-solokind", "{}")); k[game] = pform.soloKind; store.set("p-solokind", JSON.stringify(k)); } catch {} }
+  if (pform.mode === "solo" && game) { try { const k = JSON.parse(store.get("p-solokind", "{}")); k[game] = pform.soloKind; store.set("p-solokind", JSON.stringify(k)); const a = automaMap(); a[game] = hasBot(); store.set("p-automa", JSON.stringify(a)); } catch {} }
   pform.usedTimer = tElapsed() > 0;
   const { photos, removed, editId } = pform;
   withToken(() => savePlay(entry, photos, removed, editId));
