@@ -393,6 +393,10 @@ ul.reasons.detailed { gap: 10px; }
 .gtile span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gtile[aria-pressed="true"] { border-color: var(--accent); }
 .pfcheck { display: flex !important; align-items: center; gap: 8px; }
+.pfsec.dragover { outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: 8px; }
+.collage.edit .cell { cursor: grab; }
+.droptip { margin: 0; }
+@media (hover: none) { .droptip { display: none; } }
 .filebtn { display: inline-flex !important; width: fit-content; padding: 6px 14px; border: 1px dashed var(--accent); border-radius: 999px; color: var(--accent); cursor: pointer; font-size: .9rem; }
 .filebtn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .savebtn { justify-self: stretch; padding: 10px; font-size: 1rem; }
@@ -496,13 +500,13 @@ tr.group th { background: var(--paper); color: var(--ink); font-size: .85rem; fo
 
         <section class="pfsec pfgrid2">
           <label class="pfcheck"><input id="pf-first" type="checkbox"> 첫 플레이</label>
-          <label>장소 <input id="pf-place" list="pf-places" placeholder="집, 보드게임 카페 등" autocomplete="off"></label>
-          <datalist id="pf-places"></datalist>
+          <div class="pflab">장소 <input id="pf-place" placeholder="집, 보드게임 카페 등" autocomplete="off" aria-label="장소"><div id="pf-placeq" class="ctools"></div></div>
         </section>
 
         <section class="pfsec">
           <h3>사진</h3>
           <label class="filebtn">사진 추가 (여러 장 가능)<input id="pf-photo" type="file" accept="image/*" multiple></label>
+          <p class="small droptip">사진을 여기로 끌어다 놓아도 돼요. 사진 칸을 끌어서 순서를 바꿀 수 있어요.</p>
           <div id="pf-layouts" class="ctools"></div>
           <div id="pf-collage"></div>
         </section>
@@ -1163,10 +1167,12 @@ const SIZE_LABEL = { "1x1": "작게", "2x1": "가로", "1x2": "세로", "2x2": "
 
 const gameNames = () => [...new Set([...GAMES.map(g => g.name_ko), ...(COLL?.games || []).map(g => g.name)])].sort((a, b) => a.localeCompare(b, "ko"));
 const gameImage = name => GAMES.find(g => g.name_ko === name)?.image ?? (COLL?.games || []).find(g => g.name === name)?.image ?? null;
+const remembered = k => { try { return JSON.parse(store.get(k, "[]")); } catch { return []; } };
+const remember = (k, v) => { v = (v ?? "").trim(); if (!v || v === "나") return; store.set(k, JSON.stringify([v, ...remembered(k).filter(x => x !== v)].slice(0, 30))); };
 const recentPlayers = () => {
   const n = {};
   for (const p of PLAYS) for (const x of p.players || []) if (x.name !== "나") n[x.name] = (n[x.name] || 0) + 1;
-  return Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k]) => k);
+  return [...new Set([...Object.entries(n).sort((a, b) => b[1] - a[1]).map(([k]) => k), ...remembered("p-people")])].slice(0, 20);
 };
 const stars = r => r ? `<span class="stars" aria-label="별점 ${r}점">${"★".repeat(r)}<span class="off">${"★".repeat(5 - r)}</span></span>` : "";
 const winners = p => { const sc = (p.players || []).filter(x => typeof x.score === "number"); if (sc.length < 2) return new Set(); const m = Math.max(...sc.map(x => x.score)); return new Set(sc.filter(x => x.score === m).map(x => x.name)); };
@@ -1244,7 +1250,8 @@ const ownedExpansions = name => {
   const c = (COLL?.games || []).find(g => g.name === name), a = GAMES.find(g => g.name_ko === name);
   return [...new Set([...(c?.expansions || []).map(x => x.name), ...(a?.expansions || []).filter(x => x.decision === "보유").map(x => x.name)])];
 };
-const places = () => [...new Set(PLAYS.map(p => p.place).filter(Boolean))];
+const places = () => [...new Set([...remembered("p-places"), ...PLAYS.map(p => p.place).filter(Boolean)])].slice(0, 12);
+const renderPlaces = () => { const cur = document.getElementById("pf-place").value.trim(); document.getElementById("pf-placeq").innerHTML = places().map(n => `<button type="button" class="chip fchip" data-pplace="${esc(n)}" aria-pressed="${n === cur}">${esc(n)}</button>`).join(""); };
 
 function renderPlayerRows() {
   const coop = pform.mode === "coop";
@@ -1280,7 +1287,7 @@ function renderGameBits() {
 function renderCollageEditor() {
   document.getElementById("pf-layouts").innerHTML = pform.photos.length > 1 ? Object.entries(LAYOUTS).map(([k, v]) => `<button type="button" class="chip fchip" data-playout="${k}" aria-pressed="${pform.layout === k}">${v.label}</button>`).join("") : "";
   const el = document.getElementById("pf-collage");
-  el.innerHTML = pform.photos.length ? `<div class="collage edit">${pform.photos.map((ph, i) => `<div class="cell w${ph.w} h${ph.h}">
+  el.innerHTML = pform.photos.length ? `<div class="collage edit">${pform.photos.map((ph, i) => `<div class="cell w${ph.w} h${ph.h}" draggable="true" data-pcell="${i}">
       ${ph.url ? `<img src="${esc(ph.url)}" alt="">` : `<img data-ghimg="${esc(ph.path)}" alt="">`}
       <div class="cellbar">
         <button type="button" data-pphmove="-1" data-i="${i}" aria-label="앞으로" ${i === 0 ? "disabled" : ""}>‹</button>
@@ -1309,13 +1316,13 @@ function openPlayForm(id, presetGame) {
   document.getElementById("pf-date").value = p?.date ?? TODAY;
   document.getElementById("pf-game").value = p?.game ?? presetGame ?? "";
   document.getElementById("pf-min").value = p?.minutes ?? "";
-  document.getElementById("pf-minq").innerHTML = [30, 60, 90, 120].map(n => `<button type="button" class="chip fchip" data-pmin="${n}">${n}분</button>`).join("");
+  document.getElementById("pf-minq").innerHTML = [-10, 10, 30].map(n => `<button type="button" class="chip fchip" data-pmin="${n}">${n > 0 ? "+" : "−"}${Math.abs(n)}분</button>`).join("");
   document.getElementById("pf-oneline").value = p?.oneline ?? "";
   document.getElementById("pf-review").value = p?.review ?? "";
   document.getElementById("pf-first").checked = !!p?.first;
   document.getElementById("pf-place").value = p?.place ?? "";
   document.getElementById("pf-games").innerHTML = gameNames().map(n => `<option value="${esc(n)}"></option>`).join("");
-  document.getElementById("pf-places").innerHTML = places().map(n => `<option value="${esc(n)}"></option>`).join("");
+  renderPlaces();
   renderMode(); renderStars(); renderGameBits(); renderCollageEditor();
   document.getElementById("pform").hidden = false;
   document.body.classList.add("noscroll");
@@ -1414,14 +1421,15 @@ document.getElementById("pform").addEventListener("click", e => {
   const a = e.target.closest("[data-padd]"); if (a) { pform.players.push({ name: a.dataset.padd, score: "" }); return renderPlayerRows(); }
   if (e.target.closest("[data-paddp]")) {
     const inp = document.getElementById("pf-newname");
-    for (const n of inp.value.split(",").map(s => s.trim()).filter(Boolean)) if (!pform.players.some(p => p.name === n)) pform.players.push({ name: n, score: "" });
+    for (const n of inp.value.split(",").map(s => s.trim()).filter(Boolean)) { remember("p-people", n); if (!pform.players.some(p => p.name === n)) pform.players.push({ name: n, score: "" }); }
     inp.value = ""; return renderPlayerRows();
   }
   const rm = e.target.closest("[data-prem]"); if (rm) { pform.players.splice(Number(rm.dataset.prem), 1); return renderPlayerRows(); }
   const st = e.target.closest("[data-star]"); if (st) { const n = Number(st.dataset.star); pform.rating = pform.rating === n ? 0 : n; return renderStars(); }
   if (e.target.closest("[data-psolo]")) { pform.players = pform.players.filter(p => p.name === "나"); return renderPlayerRows(); }
   const gm = e.target.closest("[data-pgame]"); if (gm) { document.getElementById("pf-game").value = gm.dataset.pgame; return renderGameBits(); }
-  const mi = e.target.closest("[data-pmin]"); if (mi) { document.getElementById("pf-min").value = mi.dataset.pmin; return; }
+  const mi = e.target.closest("[data-pmin]"); if (mi) { const el = document.getElementById("pf-min"); el.value = Math.max(0, (Number(el.value) || 0) + Number(mi.dataset.pmin)); return; }
+  const pl = e.target.closest("[data-pplace]"); if (pl) { const el = document.getElementById("pf-place"); el.value = el.value === pl.dataset.pplace ? "" : pl.dataset.pplace; return renderPlaces(); }
   const md = e.target.closest("[data-pmode]"); if (md) { pform.mode = md.dataset.pmode; if (pform.mode === "score") pform.result = null; return renderMode(); }
   const rs = e.target.closest("[data-presult]"); if (rs) { pform.result = pform.result === rs.dataset.presult ? null : rs.dataset.presult; return renderMode(); }
   const ex = e.target.closest("[data-pexp]"); if (ex) { const n = ex.dataset.pexp; pform.exps = pform.exps.includes(n) ? pform.exps.filter(x => x !== n) : [...pform.exps, n]; return renderGameBits(); }
@@ -1435,11 +1443,25 @@ document.getElementById("pform").addEventListener("input", e => {
   if (e.target.dataset.pscore != null) pform.players[Number(e.target.dataset.pscore)].score = e.target.value;
   if (e.target.id === "pf-game") renderGameBits();
   if (e.target.id === "pf-first") pform.firstTouched = true;
+  if (e.target.id === "pf-place") renderPlaces();
   if (e.target.id === "pf-photo") {
-    for (const f of e.target.files || []) pform.photos.push({ file: f, url: URL.createObjectURL(f), w: 1, h: 1 });
+    addPhotoFiles([...(e.target.files || [])]);
     e.target.value = "";
-    applyLayout(); renderCollageEditor();
   }
+});
+const addPhotoFiles = files => { for (const f of files) if (f.type.startsWith("image/")) pform.photos.push({ file: f, url: URL.createObjectURL(f), w: 1, h: 1 }); applyLayout(); renderCollageEditor(); };
+let dragFrom = null;
+const photoSec = () => document.getElementById("pf-collage").closest(".pfsec");
+document.getElementById("pform").addEventListener("dragstart", e => { const c = e.target.closest?.("[data-pcell]"); if (c) { dragFrom = Number(c.dataset.pcell); e.dataTransfer.effectAllowed = "move"; } });
+document.getElementById("pform").addEventListener("dragover", e => { if (!e.target.closest?.(".pfsec") || e.target.closest(".pfsec") !== photoSec()) return; e.preventDefault(); photoSec().classList.add("dragover"); });
+document.getElementById("pform").addEventListener("dragleave", e => { if (e.target === photoSec()) photoSec().classList.remove("dragover"); });
+document.getElementById("pform").addEventListener("drop", e => {
+  const sec = photoSec(); if (e.target.closest?.(".pfsec") !== sec) return;
+  e.preventDefault(); sec.classList.remove("dragover");
+  if (e.dataTransfer.files?.length) { dragFrom = null; return addPhotoFiles(e.dataTransfer.files); }
+  const to = e.target.closest("[data-pcell]");
+  if (dragFrom != null && to) { const [ph] = pform.photos.splice(dragFrom, 1); pform.photos.splice(Number(to.dataset.pcell), 0, ph); applyLayout(); renderCollageEditor(); }
+  dragFrom = null;
 });
 // 엔터로 저장되지 않게: 저장은 [저장] 버튼으로만. 이름 칸의 엔터는 사람 추가
 document.getElementById("playform").addEventListener("keydown", e => {
@@ -1464,7 +1486,7 @@ document.getElementById("playform").addEventListener("submit", e => {
     oneline: document.getElementById("pf-oneline").value.trim() || null,
     review: document.getElementById("pf-review").value.trim() || null,
     first: document.getElementById("pf-first").checked,
-    place: document.getElementById("pf-place").value.trim() || null,
+    place: (remember("p-places", document.getElementById("pf-place").value), pform.players.forEach(p => remember("p-people", p.name)), document.getElementById("pf-place").value.trim() || null),
     created: old?.created ?? new Date().toISOString(),
     ...(old ? { edited: new Date().toISOString() } : {})
   };
