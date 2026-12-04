@@ -532,8 +532,15 @@ ul.reasons.detailed { gap: 10px; }
 .collage.edit { grid-auto-rows: 84px; }
 .coverbadge { position: absolute; left: 6px; top: 6px; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: #fff; font-size: .7rem; font-weight: 700; }
 .cellbar .hdl { touch-action: none; cursor: grab; font-size: .9rem; }
-.collage .cell.dragging { opacity: .25; outline: 2px dashed var(--accent); outline-offset: -2px; }
-.dragghost { border-radius: 8px; overflow: hidden; box-shadow: 0 12px 30px rgb(0 0 0 / .45); transform: scale(1.04); }
+.collage .cell.dragging { opacity: .3; }
+.collage.edit .cell { touch-action: pan-y; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.collage.edit .cell img { pointer-events: none; }
+.collage .cell.selected::after, .collage .cell.dragging::after { content: ""; position: absolute; inset: 0; border: 3px solid var(--accent); border-radius: inherit; pointer-events: none; }
+.collage .cell.dragging::after { border-style: dashed; }
+.phacts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.phacts[hidden] { display: none; }
+.mchip.danger { color: #e0705d; }
+.dragghost { position: fixed; z-index: 80; pointer-events: none; will-change: transform; border-radius: 8px; overflow: hidden; box-shadow: 0 12px 30px rgb(0 0 0 / .45); transform: scale(1.04); }
 .dragghost img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .collage .cell.dropto { outline: 3px solid var(--accent); outline-offset: -3px; }
 button.cell { padding: 0; border: 0; cursor: zoom-in; display: block; }
@@ -706,6 +713,7 @@ tr.group th { background: var(--paper); color: var(--ink); font-size: .85rem; fo
           <label class="photodrop"><span class="pdicon" aria-hidden="true">＋</span>사진 추가<span class="small pdtip">여러 장 고를 수 있어요</span><input id="pf-photo" type="file" accept="image/*" multiple></label>
           <div id="pf-layouts" class="ctools"></div>
           <div id="pf-collage"></div>
+          <div id="pf-phacts" class="phacts" hidden></div>
         </section>
 
         <p class="small notice">기록과 사진은 비공개 저장소에 저장돼요.</p>
@@ -1643,46 +1651,6 @@ document.addEventListener("click", e => {
   if (e.target.closest("[data-cropreset]")) { cropping.c = { x: 50, y: 50, z: 1 }; document.getElementById("crop-z").value = 1; return applyCrop(); }
   if (e.target.closest("[data-cropok]")) { const c = cropping.c; pform.photos[cropping.i].crop = c.z === 1 && c.x === 50 && c.y === 50 ? undefined : c; document.getElementById("pf-crop").hidden = true; cropping = null; return renderCollageEditor(); }
 });
-// 순서 바꾸기: ⠿를 잡으면 사진이 손가락을 따라오고, 다른 사진은 밀려나며 자리를 바꾼다
-let pkSeq = 0; const pk = ph => ph._k ??= ++pkSeq;
-let pdrag = null;
-document.addEventListener("pointerdown", e => {
-  const h = e.target.closest("[data-pphdrag]"); if (!h) return;
-  e.preventDefault();
-  const cell = h.closest(".cell"), r = cell.getBoundingClientRect(), wrap = document.getElementById("pf-collage");
-  const ghost = cell.cloneNode(true); ghost.querySelector(".cellbar")?.remove(); ghost.querySelector(".coverbadge")?.remove();
-  Object.assign(ghost.style, { position: "fixed", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", margin: 0, zIndex: 80, pointerEvents: "none" });
-  ghost.className = "cell dragghost"; document.body.appendChild(ghost);
-  pdrag = { k: cell.dataset.k, ghost, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, h: r.height };
-  wrap.setPointerCapture?.(e.pointerId);
-  cell.classList.add("dragging");
-});
-document.addEventListener("pointermove", e => {
-  if (!pdrag) return;
-  pdrag.ghost.style.left = e.clientX - pdrag.dx + "px"; pdrag.ghost.style.top = e.clientY - pdrag.dy + "px";
-  const to = document.elementFromPoint(e.clientX, e.clientY)?.closest("#pf-collage [data-pcell]");
-  if (!to || to.dataset.k === pdrag.k) return;
-  const from = pform.photos.findIndex(ph => String(pk(ph)) === pdrag.k), ti = Number(to.dataset.pcell);
-  const [ph] = pform.photos.splice(from, 1); pform.photos.splice(ti, 0, ph); applyLayout(); renderCollageEditor();
-});
-document.addEventListener("pointerup", () => {
-  if (!pdrag) return;
-  const { ghost, k } = pdrag; pdrag = null;
-  const target = document.querySelector(`#pf-collage [data-k="${k}"]`);
-  if (target) { const r = target.getBoundingClientRect(); Object.assign(ghost.style, { transition: "all .18s ease", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" }); }
-  setTimeout(() => { ghost.remove(); renderCollageEditor(); }, 190);
-});
-// 바뀐 자리로 미끄러지듯 이동 (FLIP)
-function flip(el, before) {
-  el.querySelectorAll("[data-k]").forEach(c => {
-    const b = before.get(c.dataset.k); if (!b) return;
-    const a = c.getBoundingClientRect(); if (!a.width) return;
-    const dx = b.left - a.left, dy = b.top - a.top, sx = b.width / a.width, sy = b.height / a.height;
-    if (!dx && !dy && sx === 1 && sy === 1) return;
-    c.style.transition = "none"; c.style.transformOrigin = "0 0"; c.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
-    requestAnimationFrame(() => requestAnimationFrame(() => { c.style.transition = "transform .22s ease"; c.style.transform = ""; }));
-  });
-}
 // 크게 보기
 let lb = null;
 async function showLb() {
@@ -1722,21 +1690,101 @@ document.addEventListener("click", e => {
   if (e.target.closest("[data-pfpclose]")) prog("off");
   if (e.target.closest("[data-pfpretry]") && lastSave) withToken(() => savePlay(...lastSave));
 });
+// 사진 편집: 눌러서 고르면 아래에 [대표로·자르기·빼기], 길게 눌러 집으면 손가락을 따라 옮긴다
+let pkSeq = 0; const pk = ph => ph._k ??= ++pkSeq;
+let pdrag = null, ppress = null, psel = null;
+const cellsOf = () => [...document.querySelectorAll("#pf-collage [data-k]")];
+const rects = () => new Map(cellsOf().map(c => [c.dataset.k, c.getBoundingClientRect()]));
+// 다시 그리지 않고 칸 순서·크기만 바꿔서 이미지가 깜빡이지 않게
+function relayoutCells(before) {
+  const box = document.querySelector("#pf-collage .collage"); if (!box) return;
+  const byK = new Map(cellsOf().map(c => [c.dataset.k, c]));
+  pform.photos.forEach((ph, i) => {
+    const c = byK.get(String(pk(ph))); if (!c) return;
+    const [w, h] = LAYOUTS[pform.layout].size(i, pform.photos.length); ph.w = w; ph.h = h;
+    c.classList.remove("w1", "w2", "w4", "h1", "h2"); c.classList.add("w" + w, "h" + h);
+    c.dataset.pcell = i; box.appendChild(c);
+  });
+  flip(document.getElementById("pf-collage"), before);
+}
+function pickUp(cell, x, y) {
+  const r = cell.getBoundingClientRect();
+  const ghost = cell.cloneNode(true); ghost.querySelector(".coverbadge")?.remove();
+  ghost.className = "cell dragghost"; ghost.removeAttribute("data-k");
+  Object.assign(ghost.style, { left: 0, top: 0, width: r.width + "px", height: r.height + "px", transform: `translate3d(${r.left}px, ${r.top}px, 0) scale(1.05)` });
+  document.body.appendChild(ghost);
+  pdrag = { k: cell.dataset.k, ghost, dx: x - r.left, dy: y - r.top, x, y };
+  cell.classList.add("dragging"); psel = null; renderPhActs();
+  navigator.vibrate?.(12);
+}
+document.addEventListener("pointerdown", e => {
+  const cell = e.target.closest("#pf-collage .cell"); if (!cell || e.button > 0) return;
+  ppress = { cell, x: e.clientX, y: e.clientY, id: e.pointerId, timer: setTimeout(() => { if (ppress) { pickUp(ppress.cell, ppress.x, ppress.y); document.getElementById("pf-collage").setPointerCapture?.(ppress.id); ppress = null; } }, 280) };
+});
+let raf = 0;
+document.addEventListener("pointermove", e => {
+  if (ppress && Math.hypot(e.clientX - ppress.x, e.clientY - ppress.y) > 8) { clearTimeout(ppress.timer); ppress = null; }  // 스크롤하는 중
+  if (!pdrag) return;
+  pdrag.x = e.clientX; pdrag.y = e.clientY;
+  if (raf) return;
+  raf = requestAnimationFrame(() => {
+    raf = 0; if (!pdrag) return;
+    pdrag.ghost.style.transform = `translate3d(${pdrag.x - pdrag.dx}px, ${pdrag.y - pdrag.dy}px, 0) scale(1.05)`;
+    const to = document.elementFromPoint(pdrag.x, pdrag.y)?.closest("#pf-collage [data-k]");
+    if (!to || to.dataset.k === pdrag.k) return;
+    const before = rects(), from = pform.photos.findIndex(ph => String(pk(ph)) === pdrag.k), ti = Number(to.dataset.pcell);
+    const [ph] = pform.photos.splice(from, 1); pform.photos.splice(ti, 0, ph);
+    relayoutCells(before);
+  });
+});
+// 집은 동안에는 화면이 스크롤되지 않게
+document.addEventListener("touchmove", e => { if (pdrag) e.preventDefault(); }, { passive: false });
+document.addEventListener("contextmenu", e => { if (e.target.closest("#pf-collage .cell")) e.preventDefault(); });
+const endPress = e => {
+  if (ppress) {  // 짧게 눌렀으면 고르기
+    clearTimeout(ppress.timer);
+    if (e.type === "pointerup") { const k = ppress.cell.dataset.k; psel = psel === k ? null : k; renderPhActs(); }
+    ppress = null;
+  }
+  if (!pdrag) return;
+  const { ghost, k } = pdrag; pdrag = null;
+  const cell = document.querySelector(`#pf-collage [data-k="${k}"]`), r = cell?.getBoundingClientRect();
+  if (r) { ghost.style.transition = "transform .18s ease, width .18s ease, height .18s ease"; ghost.style.width = r.width + "px"; ghost.style.height = r.height + "px"; ghost.style.transform = `translate3d(${r.left}px, ${r.top}px, 0)`; }
+  setTimeout(() => { ghost.remove(); cell?.classList.remove("dragging"); document.querySelectorAll("#pf-collage .coverbadge").forEach(b => b.remove()); cellsOf()[0]?.insertAdjacentHTML("beforeend", `<span class="coverbadge">대표</span>`); }, 190);
+};
+document.addEventListener("pointerup", endPress);
+document.addEventListener("pointercancel", endPress);
+// 고른 사진 아래 동작 줄
+function renderPhActs() {
+  const i = pform.photos.findIndex(ph => String(pk(ph)) === psel), box = document.getElementById("pf-phacts");
+  cellsOf().forEach(c => c.classList.toggle("selected", c.dataset.k === psel));
+  if (!box) return;
+  box.hidden = i < 0;
+  box.innerHTML = i < 0 ? "" : `${i ? `<button type="button" class="mchip" data-pphcover data-i="${i}">대표로</button>` : `<span class="small">대표 사진</span>`}<button type="button" class="mchip" data-pphcrop data-i="${i}">자르기</button><button type="button" class="mchip danger" data-pphdel data-i="${i}">빼기</button>`;
+}
+// 바뀐 자리로 미끄러지듯 이동 (FLIP)
+function flip(el, before) {
+  el.querySelectorAll("[data-k]").forEach(c => {
+    const b = before.get(c.dataset.k); if (!b) return;
+    const a = c.getBoundingClientRect(); if (!a.width) return;
+    const dx = b.left - a.left, dy = b.top - a.top, sx = b.width / a.width, sy = b.height / a.height;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < .01 && Math.abs(sy - 1) < .01) return;
+    c.style.transition = "none"; c.style.transformOrigin = "0 0"; c.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
+    c.getBoundingClientRect();
+    c.style.transition = "transform .24s cubic-bezier(.2,.8,.2,1)"; c.style.transform = "";
+  });
+}
 function renderCollageEditor() {
   document.getElementById("pf-layouts").innerHTML = pform.photos.length > 1 ? Object.entries(LAYOUTS).map(([k, v]) => `<button type="button" class="chip fchip" data-playout="${k}" aria-pressed="${pform.layout === k}">${v.label}</button>`).join("") : "";
   const el = document.getElementById("pf-collage");
   const before = new Map([...el.querySelectorAll("[data-k]")].map(c => [c.dataset.k, c.getBoundingClientRect()]));
-  el.innerHTML = pform.photos.length ? `<div class="collage edit">${pform.photos.map((ph, i) => `<div class="cell w${ph.w} h${ph.h}${pdrag?.k === String(pk(ph)) ? " dragging" : ""}" data-pcell="${i}" data-k="${pk(ph)}">
-      ${ph.url ? `<img src="${esc(ph.url)}" alt="" style="${cropStyle(ph.crop)}">` : `<img data-ghimg="${esc(ph.path)}" alt="" style="${cropStyle(ph.crop)}">`}
+  el.innerHTML = pform.photos.length ? `<div class="collage edit">${pform.photos.map((ph, i) => `<div class="cell w${ph.w} h${ph.h}${pdrag?.k === String(pk(ph)) ? " dragging" : ""}${psel === String(pk(ph)) ? " selected" : ""}" data-pcell="${i}" data-k="${pk(ph)}">
+      ${ph.url || ph.view ? `<img src="${esc(ph.url || ph.view)}" alt="" draggable="false" style="${cropStyle(ph.crop)}">` : `<img data-ghimg="${esc(ph.path)}" alt="" draggable="false" style="${cropStyle(ph.crop)}">`}
       ${i === 0 ? `<span class="coverbadge">대표</span>` : ""}
-      <div class="cellbar">
-        ${pform.photos.length > 1 ? `<button type="button" class="hdl" data-pphdrag data-i="${i}" aria-label="끌어서 순서 바꾸기">⠿</button>` : ""}
-        ${i ? `<button type="button" data-pphcover data-i="${i}">대표로</button>` : ""}
-        <button type="button" data-pphcrop data-i="${i}">자르기</button>
-        <button type="button" data-pphdel data-i="${i}" aria-label="사진 빼기">✕</button>
-      </div>
     </div>`).join("")}</div>` : "";
-  hydratePhotos(el); flip(el, before);
+  hydratePhotos(el); flip(el, before); renderPhActs();
+  // 이미 올린 사진은 받아 둔 주소로 다시 그려서 깜빡이지 않게
+  for (const ph of pform.photos) if (!ph.url && !ph.view && ph.path) photoURL(ph.path).then(u => { if (u) ph.view = u; });
 }
 function openPlayForm(id, presetGame) {
   const p = id ? PLAYS.find(x => x.id === id) : null;
@@ -1889,12 +1937,12 @@ document.getElementById("pform").addEventListener("click", e => {
   const rs = e.target.closest("[data-presult]"); if (rs) { pform.result = pform.result === rs.dataset.presult ? null : rs.dataset.presult; return renderMode(); }
   const ex = e.target.closest("[data-pexp]"); if (ex) { const n = ex.dataset.pexp; pform.exps = pform.exps.includes(n) ? pform.exps.filter(x => x !== n) : [...pform.exps, n]; return renderGameBits(); }
   const ly = e.target.closest("[data-playout]"); if (ly) { pform.layout = ly.dataset.playout; applyLayout(); return renderCollageEditor(); }
-  const cv = e.target.closest("[data-pphcover]"); if (cv) { const [ph] = pform.photos.splice(Number(cv.dataset.i), 1); pform.photos.unshift(ph); applyLayout(); return renderCollageEditor(); }
+  const cv = e.target.closest("[data-pphcover]"); if (cv) { const before = rects(); const [ph] = pform.photos.splice(Number(cv.dataset.i), 1); pform.photos.unshift(ph); relayoutCells(before); document.querySelectorAll("#pf-collage .coverbadge").forEach(b => b.remove()); cellsOf()[0]?.insertAdjacentHTML("beforeend", `<span class="coverbadge">대표</span>`); return renderPhActs(); }
   const cr = e.target.closest("[data-pphcrop]"); if (cr) return openCrop(Number(cr.dataset.i));
   const mv = e.target.closest("[data-pphmove]");
   if (mv) { const i = Number(mv.dataset.i), j = i + Number(mv.dataset.pphmove); [pform.photos[i], pform.photos[j]] = [pform.photos[j], pform.photos[i]]; applyLayout(); return renderCollageEditor(); }
   const dp = e.target.closest("[data-pphdel]");
-  if (dp) { const [ph] = pform.photos.splice(Number(dp.dataset.i), 1); if (ph.path) pform.removed.push(ph.path); if (ph.url) URL.revokeObjectURL(ph.url); applyLayout(); return renderCollageEditor(); }
+  if (dp) { psel = null; const [ph] = pform.photos.splice(Number(dp.dataset.i), 1); if (ph.path) pform.removed.push(ph.path); if (ph.url) URL.revokeObjectURL(ph.url); applyLayout(); return renderCollageEditor(); }
 });
 document.getElementById("pform").addEventListener("change", e => { if (e.target.dataset.pscore == null) return; pform.players[Number(e.target.dataset.pscore)].score = e.target.value; if (pform.mode === "compete") renderPlayerRows(); if (pform.mode === "solo") renderResult(); });
 document.getElementById("pform").addEventListener("input", e => {
