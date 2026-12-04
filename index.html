@@ -1283,6 +1283,30 @@ const metaLine = g => {
   return [on("weight") && b.weight && `웨이트 ${b.weight}`, on("players") && b.players && `${b.players}명`, on("time") && b.time_min && `${b.time_min}분`,
     on("plays") && `${ps.length}회 플레이`, on("rating") && (rs.length ? `★ ${Math.round(rs.reduce((a, x) => a + x, 0) / rs.length * 10) / 10}` : g.my_rating ? `★ ${g.my_rating}/10` : null)].filter(Boolean).join(" · ");
 };
+// ---- 보유 탭 묶기: 가진 정보로 나눠 보기 ----
+const GROUPS = [["none", "묶지 않기"], ["month", "들인 달"], ["rating", "내 별점"], ["weight", "웨이트"], ["mech", "메커니즘"], ["designer", "디자이너"], ["solo", "솔로 가능"], ["time", "플레이 시간"], ["plays", "플레이 횟수"], ["last", "마지막 플레이"], ["year", "출시 연도"]];
+const gPlays = g => PLAYS.filter(p => p.game === g.name_ko);
+const gRating = g => { const r = gPlays(g).map(p => p.rating).filter(Boolean); return r.length ? Math.round(r.reduce((a, b) => a + b, 0) / r.length) : null; };
+const gMaxMin = g => { const n = String(g.basic.time_min ?? "").match(/\d+/g); return n ? Math.max(...n.map(Number)) : null; };
+// 게임 → [묶음 이름, 정렬 키] 목록 (메커니즘·디자이너는 여러 묶음에 들어갈 수 있음)
+function groupKeys(g, by) {
+  const b = g.basic;
+  switch (by) {
+    // 본판 결제일, 없으면 정리함에 넣은 날 (최근 달이 위로)
+    case "month": { const d = (g.orders || []).filter(o => o.type !== "확장").map(o => o.date).filter(Boolean).sort()[0] ?? g.added; return d ? [[`${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}월`, String(999999 - Number(d.slice(0, 4) + d.slice(5, 7)))]] : [["날짜 모름", "~"]]; }
+    case "rating": { const r = gRating(g); return [[r ? "★".repeat(r) : "별점 없음", r ? String(9 - r) : "~"]]; }
+    case "weight": { const w = b.weight; return [w == null ? ["웨이트 모름", "~"] : w < 2.5 ? ["가벼움 (2.5 미만)", "3"] : w < 3.5 ? ["중간 (2.5~3.5)", "2"] : ["무거움 (3.5 이상)", "1"]]; }
+    case "mech": return (b.mechanics || []).length ? b.mechanics.map(m => [m, m]) : [["메커니즘 모름", "~"]];
+    case "designer": return (b.designer || []).length ? b.designer.map(d => [d, d]) : [["디자이너 모름", "~"]];
+    case "solo": return [g.solo?.supported ? ["솔로 가능", "1"] : ["솔로 불가", "2"]];
+    case "time": { const t = gMaxMin(g); return [t == null ? ["시간 모름", "~"] : t <= 45 ? ["짧음 (45분 이하)", "1"] : t <= 90 ? ["보통 (90분 이하)", "2"] : ["긺 (90분 넘음)", "3"]]; }
+    case "plays": { const n = gPlays(g).length; return [n === 0 ? ["아직 안 함", "9"] : n < 3 ? ["1~2회", "5"] : n < 10 ? ["3~9회", "2"] : ["10회 이상", "1"]]; }
+    case "last": { const d = gPlays(g).map(p => p.date).sort().at(-1); if (!d) return [["한 번도 안 함", "~"]]; const n = -days(d); return [n <= 30 ? ["최근 한 달", "1"] : n <= 180 ? ["반년 안", "2"] : ["반년 넘게 안 함", "3"]]; }
+    case "year": return b.year ? [[`${b.year}년`, String(9999 - b.year)]] : [["연도 모름", "~"]];
+  }
+  return [["보유", "0"]];
+}
+const ostateGroup = () => store.get("o-group", "none");
 let iscope = "interest";
 const OSTAGES = [["own", "보유", "가지고 있는 게임", false]];
 // 보유 탭은 본판 보유 게임만. 관심 게임에는 보유 게임 중 펀딩 중이거나 확장을 사려는 것만 남긴다
@@ -1295,6 +1319,7 @@ function renderInterest() {
       <input id="i-q" type="search" placeholder="${iscope === "owned" ? "보유 게임" : "관심 게임"} 검색" value="${esc(istate.q)}" aria-label="게임 검색">
       <div class="seg" role="group" aria-label="보기 방식">${[["list", "리스트"], ["card", "카드"], ["tile", "격자"]].map(([v, t]) => `<button class="chip" data-iview="${v}" aria-pressed="${istate.view === v}">${t}</button>`).join("")}</div>
       <button class="chip" data-ifset aria-expanded="false">⚙ 표시 정보</button>
+      ${iscope === "owned" ? `<select id="o-group" aria-label="묶기">${GROUPS.map(([v, t]) => `<option value="${v}"${ostateGroup() === v ? " selected" : ""}>${v === "none" ? t : t + "별로 묶기"}</option>`).join("")}</select>` : ""}
       <select id="i-sort" aria-label="정렬">${[["deadline", "날짜 가까운순 (마감·도착)"], ["updated", "최근 업데이트순"], ["price", "가격 낮은순"], ["priceDesc", "가격 높은순"], ["name", "이름순"]].map(([v, t]) => `<option value="${v}"${istate.sort === v ? " selected" : ""}>${t}</option>`).join("")}</select>
     </div>
     <div id="i-fields" class="ctools fieldset" hidden><span class="small fieldfor">${iscope === "owned" ? "보유" : "관심 게임"} · ${{ list: "리스트", card: "카드", tile: "격자" }[istate.view]} 보기에 적용</span>${IFIELDS.map(([k, t]) => `<button class="chip fchip" data-ifield="${k}" aria-pressed="${on(k)}">${t}</button>`).join("")}</div>
@@ -1316,11 +1341,15 @@ function renderInterestBody() {
     : istate.view === "card"
     ? `<button class="ccard" data-open="${g.id}"><span class="cimgwrap">${thumb(g, "cimg")}${badges(g)}</span><span class="cname">${esc(g.name_ko)}</span>${info(g)}<span class="cb">${on("pill") ? pill(g.decision) : ""}</span></button>`
     : `<button class="crow" data-open="${g.id}"><span class="cimgwrap cthumbwrap">${thumb(g, "cthumb")}${on("exp") ? expBadge(g) : ""}</span><span class="cmain"><span class="cname">${esc(g.name_ko)}</span>${info(g)}</span><span class="cb">${on("dday") ? ddayPill(g) : ""}${xbuy(g)}${on("pill") ? pill(g.decision) : ""}</span></button>`;
-  const html = (iscope === "owned" ? OSTAGES : STAGES.filter(st => st[0] !== "got")).map(([key, title, desc, folded]) => {
-    const list = items.filter(g => scopeStage(g) === key);
+  const by = iscope === "owned" ? ostateGroup() : "none";
+  const sections = by !== "none"
+    ? (() => { const m = new Map(); for (const g of items) for (const [t, k] of groupKeys(g, by)) { if (!m.has(t)) m.set(t, { k, list: [] }); m.get(t).list.push(g); } return [...m].sort((a, b) => a[1].k.localeCompare(b[1].k, "ko")).map(([t, v]) => ["grp", t, "", false, v.list]); })()
+    : (iscope === "owned" ? OSTAGES : STAGES.filter(st => st[0] !== "got"));
+  const html = sections.map(([key, title, desc, folded, glist]) => {
+    const list = glist ?? items.filter(g => scopeStage(g) === key);
     if (!list.length) return "";
     const inner = `<div class="${{ card: "cgrid", tile: "tgrid" }[istate.view] ?? "clist"}">${list.map(row).join("")}</div>`;
-    const head = `<span class="stage-t">${title}</span><span class="small">${list.length}개 · ${desc}</span>`;
+    const head = `<span class="stage-t">${esc(title)}</span><span class="small">${list.length}개${desc ? ` · ${desc}` : ""}</span>`;
     return folded
       ? `<details class="stage stage-${key}"><summary class="stage-h">${head}</summary>${inner}</details>`
       : `<section class="stage stage-${key}"><h2 class="stage-h">${head}</h2>${inner}</section>`;
@@ -1333,6 +1362,7 @@ document.getElementById("interest").addEventListener("click", e => {
   const v = e.target.closest("[data-iview]"); if (v) { istate.view = v.dataset.iview; store.set("i-view", istate.view); renderInterest(); }
 });
 document.getElementById("interest").addEventListener("change", e => {
+  if (e.target.id === "o-group") { store.set("o-group", e.target.value); return renderInterestBody(); }
   if (e.target.id === "i-sort") { istate.sort = e.target.value; store.set("i-sort", istate.sort); renderInterestBody(); }
 });
 document.getElementById("interest").addEventListener("input", e => {
