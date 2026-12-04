@@ -340,7 +340,7 @@ ul.reasons.detailed { gap: 10px; }
 .oin { font: inherit; font-size: .85rem; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); width: 100%; min-width: 7.5em; }
 .osave { font-size: .78rem; padding: 2px 10px; }
 .chip.primary { background: var(--accent); border-color: var(--accent); color: var(--card); font-weight: 600; }
-.plist { display: grid; gap: 10px; }
+.plist { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); align-items: start; }
 .pcard { display: grid; grid-template-columns: 96px 1fr; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
 .pphoto { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; background: var(--paper); }
 .pinfo { display: grid; gap: 3px; align-content: start; min-width: 0; }
@@ -552,7 +552,7 @@ tr.group th { background: var(--paper); color: var(--ink); font-size: .85rem; fo
   <header class="top">
     <div>
       <h1>보드게임 정리함</h1>
-      <p class="sub">비공개 · 사고 싶은 보드게임 아카이브 · 솔로 · 중간~고난도 · 한국 정발판 기준 · 보유 목록은 BG Stats</p>
+      <p class="sub">비공개 · 사고 싶은 보드게임 아카이브 · 솔로 · 중간~고난도 · 한국 정발판 기준</p>
     </div>
     <div class="hrow">
     <nav class="tabs" aria-label="화면">
@@ -1311,7 +1311,7 @@ const stars = r => r ? `<span class="stars" aria-label="별점 ${r}점">${"★".
 const winners = p => { if ((p.players || []).some(x => x.rank)) return new Set(p.players.filter(x => x.rank === 1).map(x => x.name)); const sc = (p.players || []).filter(x => typeof x.score === "number"); if (sc.length < 2) return new Set(); const m = Math.max(...sc.map(x => x.score)); return new Set(sc.filter(x => x.score === m).map(x => x.name)); };
 const firstImg = p => { const ph = photosOf(p)[0]; return ph ? { gh: ph.path } : gameImage(p.game); };
 const imgTag = (src, attrs) => src?.gh ? `<img ${attrs} data-ghimg="${esc(src.gh)}" alt="">` : src && src.startsWith("https://") ? `<img ${attrs} src="${esc(src)}" alt="" loading="lazy">` : "";
-const collage = list => `<div class="collage">${list.map(ph => `<div class="cell w${ph.w} h${ph.h}"><img data-ghimg="${esc(ph.path)}" alt=""></div>`).join("")}</div>`;
+const collage = (list, layout) => `<div class="collage">${list.map((ph, i) => { const [w, h] = LAYOUTS[layout ?? "hero"]?.size(i, list.length) ?? [ph.w, ph.h]; return `<div class="cell w${w} h${h}"><img data-ghimg="${esc(ph.path)}" alt=""></div>`; }).join("")}</div>`;
 
 const DOW = "일월화수목금토";
 const shortDate = d => { const t = new Date(d + "T00:00:00"); return `${t.getMonth() + 1}월 ${t.getDate()}일 (${DOW[t.getDay()]})`; };
@@ -1320,12 +1320,12 @@ function playCard(p) {
   const good = ["성공", "승리"].includes(p.result);
   const meta = [p.minutes && `⏱ ${p.minutes}분`, p.place && `📍 ${esc(p.place)}`].filter(Boolean).join("<span class=\"dot\">·</span>");
   // 경쟁: 순위표, 협력·솔플: 이름만 한 줄
-  const ranked = m === "compete" && ps.length > 1 ? [...ps].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99) || (b.score ?? -1e9) - (a.score ?? -1e9)) : null;
+  const ranked = m === "compete" && ps.length > 1 && ps.some(x => x.rank || typeof x.score === "number") ? [...ps].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99) || (b.score ?? -1e9) - (a.score ?? -1e9)) : null;
   const people = ranked ? `<ol class="pboard">${ranked.map(x => `<li class="${w.has(x.name) ? "win" : ""}"><span class="pr">${x.rank ?? "·"}</span><span class="pn">${esc(x.name)}</span><span class="psc">${typeof x.score === "number" ? x.score : ""}</span></li>`).join("")}</ol>`
     : ps.length > 1 ? `<p class="pwith">함께: ${ps.filter(x => x.name !== "나").map(x => esc(x.name)).join(", ")}</p>` : "";
   const myScore = m === "solo" && typeof ps[0]?.score === "number" ? `<span class="pmy">${ps[0].score}점</span>` : "";
   return `<article class="pcard${ph.length ? " has-photos" : ""}">
-    ${ph.length ? collage(ph) : imgTag(gameImage(p.game), 'class="pphoto"') || `<span class="pphoto noimg">${esc((p.game || "?").slice(0, 1))}</span>`}
+    ${ph.length ? collage(ph, p.layout) : imgTag(gameImage(p.game), 'class="pphoto"') || `<span class="pphoto noimg">${esc((p.game || "?").slice(0, 1))}</span>`}
     <div class="pinfo">
       <div class="phead"><strong class="pgame">${esc(p.game)}</strong><span class="pdate">${shortDate(p.date)}</span></div>
       <div class="ptags">${p.rating ? stars(p.rating) : ""}${p.result ? `<span class="pill ${good ? "d-buy" : "d-no"}">${m === "solo" ? "솔플" : "협력"} ${esc(p.result)}</span>` : ""}${myScore}${isFirstPlay(p) ? `<span class="pill d-done">첫 플레이</span>` : ""}</div>
@@ -1382,12 +1382,13 @@ function renderPlaysBody() {
 // ---- 입력·수정 폼 (한 화면) ----
 // 사진 배치 템플릿: 사진 순서대로 칸 크기를 정한다 (4칸 격자 기준)
 const LAYOUTS = {
-  hero: { label: "큰 사진 강조", size: i => i === 0 ? [2, 2] : [1, 1] },
-  grid: { label: "2열 격자", size: () => [2, 2] },
+  // 사진 수에 맞춰 빈칸 없이 채운다
+  hero: { label: "큰 사진 강조", size: (i, n) => n === 1 ? [4, 2] : n === 2 ? [2, 2] : n === 3 ? (i ? [2, 1] : [2, 2]) : n === 4 ? [[2, 2], [2, 1], [1, 1], [1, 1]][i] : i ? [1, 1] : [2, 2] },
+  grid: { label: "2열 격자", size: (i, n) => n % 2 && i === n - 1 ? [4, 2] : [2, 2] },
   band: { label: "가로 띠", size: () => [4, 1] },
   mosaic: { label: "모자이크", size: i => [[2, 2], [2, 1], [1, 1], [1, 1], [2, 1], [1, 2]][i % 6] }
 };
-const applyLayout = () => pform.photos.forEach((ph, i) => { [ph.w, ph.h] = LAYOUTS[pform.layout].size(i); });
+const applyLayout = () => pform.photos.forEach((ph, i) => { [ph.w, ph.h] = LAYOUTS[pform.layout].size(i, pform.photos.length); });
 const recentGames = () => [...new Set([...PLAYS].sort((a, b) => b.date.localeCompare(a.date)).map(p => p.game))].slice(0, 8);
 const ownedExpansions = name => {
   const c = (COLL?.games || []).find(g => g.name === name), a = GAMES.find(g => g.name_ko === name);
