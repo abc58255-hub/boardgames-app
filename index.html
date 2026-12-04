@@ -533,6 +533,7 @@ ul.reasons.detailed { gap: 10px; }
 .coverbadge { position: absolute; left: 6px; top: 6px; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: #fff; font-size: .7rem; font-weight: 700; }
 .cellbar .hdl { touch-action: none; cursor: grab; font-size: .9rem; }
 .collage .cell.dragging { opacity: .3; }
+.collage.dragmode .cell { will-change: transform; }
 .collage.edit .cell { touch-action: pan-y; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
 .collage.edit .cell img { pointer-events: none; }
 .collage .cell.selected::after, .collage .cell.dragging::after { content: ""; position: absolute; inset: 0; border: 3px solid var(--accent); border-radius: inherit; pointer-events: none; }
@@ -1701,20 +1702,27 @@ function relayoutCells(before) {
   const byK = new Map(cellsOf().map(c => [c.dataset.k, c]));
   pform.photos.forEach((ph, i) => {
     const c = byK.get(String(pk(ph))); if (!c) return;
-    const [w, h] = LAYOUTS[pform.layout].size(i, pform.photos.length); ph.w = w; ph.h = h;
+    const [w, h] = pdrag ? [1, 1] : LAYOUTS[pform.layout].size(i, pform.photos.length); if (!pdrag) { ph.w = w; ph.h = h; }
     c.classList.remove("w1", "w2", "w4", "h1", "h2"); c.classList.add("w" + w, "h" + h);
     c.dataset.pcell = i; box.appendChild(c);
   });
   flip(document.getElementById("pf-collage"), before);
 }
+const restRect = c => { const t = c.style.transform; c.style.transition = "none"; c.style.transform = "none"; const r = c.getBoundingClientRect(); c.style.transform = t; return r; };
 function pickUp(cell, x, y) {
   const r = cell.getBoundingClientRect();
   const ghost = cell.cloneNode(true); ghost.querySelector(".coverbadge")?.remove();
   ghost.className = "cell dragghost"; ghost.removeAttribute("data-k");
   Object.assign(ghost.style, { left: 0, top: 0, width: r.width + "px", height: r.height + "px", transform: `translate3d(${r.left}px, ${r.top}px, 0) scale(1.05)` });
   document.body.appendChild(ghost);
-  pdrag = { k: cell.dataset.k, ghost, dx: x - r.left, dy: y - r.top, x, y };
+  pdrag = { k: cell.dataset.k, ghost, dx: x - r.left, dy: y - r.top, x, y, lock: 0 };
   cell.classList.add("dragging"); psel = null; renderPhActs();
+  document.querySelector("#pf-collage .collage")?.classList.add("dragmode");
+  relayoutCells(new Map(cellsOf().map(c => [c.dataset.k, c.getBoundingClientRect()])));
+  // 따라다니는 사진도 작은 칸 크기로 줄이고, 손가락 기준점도 비율대로
+  const nr = restRect(cell), fx = (x - r.left) / r.width, fy = (y - r.top) / r.height;
+  pdrag.dx = fx * nr.width; pdrag.dy = fy * nr.height;
+  Object.assign(ghost.style, { transition: "width .2s ease, height .2s ease", width: nr.width + "px", height: nr.height + "px" });
   navigator.vibrate?.(12);
 }
 document.addEventListener("pointerdown", e => {
@@ -1730,8 +1738,12 @@ document.addEventListener("pointermove", e => {
   raf = requestAnimationFrame(() => {
     raf = 0; if (!pdrag) return;
     pdrag.ghost.style.transform = `translate3d(${pdrag.x - pdrag.dx}px, ${pdrag.y - pdrag.dy}px, 0) scale(1.05)`;
+    if (performance.now() < pdrag.lock) return;
     const to = document.elementFromPoint(pdrag.x, pdrag.y)?.closest("#pf-collage [data-k]");
     if (!to || to.dataset.k === pdrag.k) return;
+    const tr = restRect(to), mx = tr.width * .2, my = tr.height * .2;
+    if (pdrag.x < tr.left + mx || pdrag.x > tr.right - mx || pdrag.y < tr.top + my || pdrag.y > tr.bottom - my) return;
+    pdrag.lock = performance.now() + 200;
     const before = rects(), from = pform.photos.findIndex(ph => String(pk(ph)) === pdrag.k), ti = Number(to.dataset.pcell);
     const [ph] = pform.photos.splice(from, 1); pform.photos.splice(ti, 0, ph);
     relayoutCells(before);
@@ -1748,9 +1760,13 @@ const endPress = e => {
   }
   if (!pdrag) return;
   const { ghost, k } = pdrag; pdrag = null;
-  const cell = document.querySelector(`#pf-collage [data-k="${k}"]`), r = cell?.getBoundingClientRect();
+  const before = new Map(cellsOf().map(c => [c.dataset.k, c.getBoundingClientRect()]));
+  document.querySelector("#pf-collage .collage")?.classList.remove("dragmode");
+  relayoutCells(before);
+  const cell = document.querySelector(`#pf-collage [data-k="${k}"]`), r = cell && restRect(cell);
+  if (cell) cell.style.opacity = "0";
   if (r) { ghost.style.transition = "transform .18s ease, width .18s ease, height .18s ease"; ghost.style.width = r.width + "px"; ghost.style.height = r.height + "px"; ghost.style.transform = `translate3d(${r.left}px, ${r.top}px, 0)`; }
-  setTimeout(() => { ghost.remove(); cell?.classList.remove("dragging"); document.querySelectorAll("#pf-collage .coverbadge").forEach(b => b.remove()); cellsOf()[0]?.insertAdjacentHTML("beforeend", `<span class="coverbadge">대표</span>`); }, 190);
+  setTimeout(() => { ghost.remove(); if (cell) cell.style.opacity = ""; cell?.classList.remove("dragging"); document.querySelectorAll("#pf-collage .coverbadge").forEach(b => b.remove()); cellsOf()[0]?.insertAdjacentHTML("beforeend", `<span class="coverbadge">대표</span>`); }, 190);
 };
 document.addEventListener("pointerup", endPress);
 document.addEventListener("pointercancel", endPress);
