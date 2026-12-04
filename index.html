@@ -473,6 +473,21 @@ ul.reasons.detailed { gap: 10px; }
 .pfres .kind { justify-self: start; }
 .pfcoop button.win[aria-pressed="true"] { background: var(--accent); }
 .pfcoop button.lose[aria-pressed="true"] { background: var(--muted); border-color: var(--muted); }
+.pfmeta2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+.mrow { display: flex !important; align-items: center; gap: 6px; min-height: 44px; padding: 4px 10px; border-radius: 12px; background: var(--paper); min-width: 0; font-weight: 400 !important; }
+.mrow-wide { grid-column: 1 / -1; }
+.mic { font-size: 1rem; flex: none; }
+.mrow .mi { flex: 1; min-width: 0; font-size: .95rem; }
+.pform .tmin { flex: 0 1 3.2em; text-align: right; -moz-appearance: textfield; }
+.tmin::-webkit-outer-spin-button, .tmin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.unit { font-size: .8rem; color: var(--muted); margin-right: auto; }
+.tsec { font-size: .75rem; color: var(--accent); font-variant-numeric: tabular-nums; }
+.mrow .tbtn { padding: 4px 9px; flex: none; }
+.mchips.inline { flex-wrap: nowrap; overflow-x: auto; flex: none; max-width: 60%; scrollbar-width: none; }
+#pf-expsec .mchips.inline { max-width: none; flex: 1; }
+.mchips.inline > * { white-space: nowrap; flex: none; }
+.mchip, .fchip { white-space: nowrap; }
+@media (max-width: 380px) { .pfmeta2 { grid-template-columns: 1fr; } }
 .pfcol { display: grid; gap: 14px; align-content: start; min-width: 0; }
 #pform .drawer-panel > *, .pf2 > * { min-width: 0; }
 .pf2 { grid-template-columns: minmax(0, 1fr); }
@@ -615,22 +630,11 @@ tr.group th { background: var(--paper); color: var(--ink); font-size: .85rem; fo
         </div>
         <div id="pf-recentgames" class="gtiles"></div>
 
-        <div class="pfmeta">
-          <div class="mf">
-            <span class="ml">날짜</span>
-            <input id="pf-date" class="mi" type="date" aria-label="날짜">
-          </div>
-          <div class="mf">
-            <span class="ml">타이머</span>
-            <div class="tmr"><span id="pf-tmr" class="tmrv tlive">0:00</span><button type="button" class="tbtn" data-ptimer="toggle" id="pf-tgo">시작</button><button type="button" class="tbtn ghost" data-ptimer="reset" aria-label="타이머 초기화">↺</button></div>
-            <span id="pf-tmrnote" class="small"></span>
-          </div>
-          <div class="mf mf-wide">
-            <span class="ml">장소</span>
-            <input id="pf-place" class="mi" placeholder="어디서 했나요?" autocomplete="off" aria-label="장소">
-            <div id="pf-placeq" class="mchips"></div>
-          </div>
-          <div id="pf-expsec" class="mf mf-wide" hidden><span class="ml">사용한 확장</span><div id="pf-exps" class="mchips"></div></div>
+        <div class="pfmeta2">
+          <label class="mrow"><span class="mic" aria-hidden="true">📅</span><input id="pf-date" class="mi" type="date" aria-label="날짜"></label>
+          <div class="mrow"><span class="mic" aria-hidden="true">⏱</span><input id="pf-tmin" class="mi tmin" type="number" min="0" inputmode="numeric" placeholder="0" aria-label="플레이 시간(분)"><span class="unit">분</span><span id="pf-tmr" class="tlive tsec"></span><button type="button" class="tbtn" data-ptimer="toggle" id="pf-tgo" aria-label="타이머 시작">▶</button><button type="button" class="tbtn ghost" data-ptimer="reset" aria-label="타이머 초기화">↺</button></div>
+          <div class="mrow mrow-wide"><span class="mic" aria-hidden="true">📍</span><input id="pf-place" class="mi" autocomplete="off" aria-label="장소" placeholder="장소"><div id="pf-placeq" class="mchips inline"></div></div>
+          <div id="pf-expsec" class="mrow mrow-wide" hidden><span class="mic" aria-hidden="true">🧩</span><div id="pf-exps" class="mchips inline"></div></div>
         </div>
 
         <section class="pfpeople">
@@ -1455,7 +1459,9 @@ const tFmt = ms => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), 
 function renderTimer() {
   const t = tGet(), go = document.getElementById("pf-tgo");
   document.querySelectorAll(".tlive").forEach(el => { el.textContent = tFmt(tElapsed(t)); });
-  if (go) go.textContent = t.start ? "일시정지" : tElapsed(t) ? "계속" : "시작";
+  if (go) { go.textContent = t.start ? "⏸" : "▶"; go.setAttribute("aria-label", t.start ? "타이머 일시정지" : "타이머 시작"); }
+  const mi = document.getElementById("pf-tmin"); if (mi && document.activeElement !== mi) mi.value = tElapsed(t) ? Math.floor(tElapsed(t) / 60000) : "";
+  const sec = document.getElementById("pf-tmr"); if (sec) sec.hidden = !t.start;
   const bar = document.getElementById("p-timerbar"); if (bar) bar.hidden = !(t.start || t.acc);
 }
 setInterval(() => { if (tGet().start) renderTimer(); }, 1000);
@@ -1487,6 +1493,7 @@ function renderResult() {
 }
 function renderGameBits() {
   const name = document.getElementById("pf-game").value.trim();
+  document.getElementById("pf-recentgames").hidden = !!name;
   document.getElementById("pf-recentgames").innerHTML = recentGames().map(n => `<button type="button" class="gtile" data-pgame="${esc(n)}" aria-pressed="${n === name}">${imgTag(gameImage(n), "") || `<span class="noimg">${esc(n.slice(0, 1))}</span>`}<span>${esc(n)}</span></button>`).join("");
   const exps = ownedExpansions(name);
   pform.exps = pform.exps.filter(x => exps.includes(x));
@@ -1534,7 +1541,7 @@ function openPlayForm(id, presetGame) {
   document.getElementById("pform-title").textContent = p ? "플레이 수정" : "새로운 플레이";
   document.getElementById("pf-date").value = p?.date ?? TODAY;
   document.getElementById("pf-game").value = p?.game ?? presetGame ?? "";
-  document.getElementById("pf-tmrnote").textContent = p?.minutes ? `기록된 시간 ${p.minutes}분 · 타이머를 쓰면 바뀌어요` : "";
+  if (p?.minutes && !tElapsed()) tSet({ start: null, acc: p.minutes * 60000 });
   document.getElementById("pf-oneline").value = p?.oneline ?? "";
   document.getElementById("pf-review").value = p?.review ?? "";
   document.getElementById("pf-place").value = p?.place ?? "";
@@ -1669,6 +1676,7 @@ document.getElementById("pform").addEventListener("input", e => {
   if (e.target.dataset.pscore != null) { pform.players[Number(e.target.dataset.pscore)].score = e.target.value; if (pform.mode === "solo") renderResult(); }
   if (e.target.id === "pf-game") renderGameBits();
   if (e.target.id === "pf-place") renderPlaces();
+  if (e.target.id === "pf-tmin") { const v = Math.max(0, Number(e.target.value) || 0) * 60000, t = tGet(); tSet(t.start ? { start: Date.now(), acc: v } : { start: null, acc: v }); renderTimer(); }
   if (e.target.id === "pf-date") renderDays();
   if (e.target.id === "pf-photo") {
     addPhotoFiles([...(e.target.files || [])]);
