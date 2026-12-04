@@ -240,6 +240,14 @@ ol.timeline time { font-family: var(--f-data); font-size: .8rem; color: var(--mu
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 10px; width: max-content; max-width: min(92vw, 520px); font-size: .9rem; z-index: 20; margin: 0; }
 .owned { display: grid; gap: 12px; }
 .ctools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* 목록 위 도구 줄: 한 줄에 들어가게 */
+.itools { flex-wrap: nowrap; gap: 6px; }
+.itools { max-width: 100%; min-width: 0; }
+.wrap > * { min-width: 0; }
+.itools #i-q { flex: 1 1 0; width: auto; min-width: 3em; font: inherit; font-size: .85rem; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+.itools .seg { gap: 2px; flex: none; }
+.itools .iconchip { padding: 5px 0; width: 29px; flex: none; text-align: center; }
+.itools select { flex: 0 1 auto; min-width: 0; padding: 5px 0 5px 4px; font-size: .8rem; max-width: 4.9em; }
 #c-q { font: inherit; flex: 1 1 200px; min-width: 0; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); }
 .seg { display: flex; gap: 4px; }
 .csum { margin: 0; }
@@ -1284,7 +1292,7 @@ const metaLine = g => {
     on("plays") && `${ps.length}회 플레이`, on("rating") && (rs.length ? `★ ${Math.round(rs.reduce((a, x) => a + x, 0) / rs.length * 10) / 10}` : g.my_rating ? `★ ${g.my_rating}/10` : null)].filter(Boolean).join(" · ");
 };
 // ---- 보유 탭 묶기: 가진 정보로 나눠 보기 ----
-const GROUPS = [["none", "묶지 않기"], ["month", "들인 달"], ["rating", "내 별점"], ["weight", "웨이트"], ["mech", "메커니즘"], ["designer", "디자이너"], ["solo", "솔로 가능"], ["time", "플레이 시간"], ["plays", "플레이 횟수"], ["last", "마지막 플레이"], ["year", "출시 연도"]];
+const GROUPS = [["none", "묶기"], ["month", "월별"], ["rating", "별점별"], ["weight", "웨이트별"], ["mech", "메커니즘별"], ["designer", "디자이너별"], ["solo", "솔로별"], ["time", "시간별"], ["plays", "횟수별"], ["last", "최근 플레이별"], ["year", "연도별"]];
 const gPlays = g => PLAYS.filter(p => p.game === g.name_ko);
 const gRating = g => { const r = gPlays(g).map(p => p.rating).filter(Boolean); return r.length ? Math.round(r.reduce((a, b) => a + b, 0) / r.length) : null; };
 const gMaxMin = g => { const n = String(g.basic.time_min ?? "").match(/\d+/g); return n ? Math.max(...n.map(Number)) : null; };
@@ -1315,12 +1323,12 @@ const scopeStage = g => iscope === "owned" ? "own" : stageOf(g);
 function renderInterest() {
   loadFields();
   document.getElementById("interest").innerHTML = `
-    <div class="ctools">
-      <input id="i-q" type="search" placeholder="${iscope === "owned" ? "보유 게임" : "관심 게임"} 검색" value="${esc(istate.q)}" aria-label="게임 검색">
-      <div class="seg" role="group" aria-label="보기 방식">${[["list", "리스트"], ["card", "카드"], ["tile", "격자"]].map(([v, t]) => `<button class="chip" data-iview="${v}" aria-pressed="${istate.view === v}">${t}</button>`).join("")}</div>
-      <button class="chip" data-ifset aria-expanded="false">⚙ 표시 정보</button>
-      ${iscope === "owned" ? `<select id="o-group" aria-label="묶기">${GROUPS.map(([v, t]) => `<option value="${v}"${ostateGroup() === v ? " selected" : ""}>${v === "none" ? t : t + "별로 묶기"}</option>`).join("")}</select>` : ""}
-      <select id="i-sort" aria-label="정렬">${[["deadline", "날짜 가까운순 (마감·도착)"], ["updated", "최근 업데이트순"], ["price", "가격 낮은순"], ["priceDesc", "가격 높은순"], ["name", "이름순"]].map(([v, t]) => `<option value="${v}"${istate.sort === v ? " selected" : ""}>${t}</option>`).join("")}</select>
+    <div class="ctools itools">
+      <input id="i-q" type="search" placeholder="🔍 검색" value="${esc(istate.q)}" aria-label="게임 검색">
+      <div class="seg" role="group" aria-label="보기 방식">${[["list", "리스트", "☰"], ["card", "카드", "▤"], ["tile", "격자", "▦"]].map(([v, t, ic]) => `<button class="chip iconchip" data-iview="${v}" aria-pressed="${istate.view === v}" aria-label="${t} 보기" title="${t}">${ic}</button>`).join("")}</div>
+      <button class="chip iconchip" data-ifset aria-expanded="false" aria-label="표시 정보 고르기" title="표시 정보">⚙</button>
+      ${iscope === "owned" ? `<select id="o-group" aria-label="묶기">${GROUPS.map(([v, t]) => `<option value="${v}"${ostateGroup() === v ? " selected" : ""}>${t}</option>`).join("")}</select>` : ""}
+      <select id="i-sort" aria-label="정렬">${[["deadline", "날짜순"], ["updated", "업데이트순"], ["price", "싼 순"], ["priceDesc", "비싼 순"], ["name", "이름순"]].map(([v, t]) => `<option value="${v}"${istate.sort === v ? " selected" : ""}>${t}</option>`).join("")}</select>
     </div>
     <div id="i-fields" class="ctools fieldset" hidden><span class="small fieldfor">${iscope === "owned" ? "보유" : "관심 게임"} · ${{ list: "리스트", card: "카드", tile: "격자" }[istate.view]} 보기에 적용</span>${IFIELDS.map(([k, t]) => `<button class="chip fchip" data-ifield="${k}" aria-pressed="${on(k)}">${t}</button>`).join("")}</div>
     <div id="i-body" class="stages"></div>`;
