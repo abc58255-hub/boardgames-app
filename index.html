@@ -171,6 +171,12 @@ ol.timeline time { font-family: var(--f-data); font-size: .8rem; color: var(--mu
 .memo { background: var(--paper); border-radius: 8px; padding: 12px 14px; margin: 12px 0 0; }
 .none { color: var(--muted); font-size: .9rem; margin: 0; }
 .view { display: grid; gap: 20px; }
+.hrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#refresh { font-size: 1.15rem; line-height: 1; padding: 8px 12px; }
+#refresh[aria-busy="true"] { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.ptr { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 8px); transform: translate(-50%, -60px); padding: 6px 14px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: .85rem; transition: transform .15s; z-index: 50; pointer-events: none; }
+.ptr.show { transform: translate(-50%, 0); }
 .tabs { display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
 .tabs a { text-decoration: none; color: var(--muted); padding: 5px 14px; border-radius: 999px; font-size: .9rem; }
 .tabs a[aria-current="page"] { background: var(--ink); color: var(--paper); }
@@ -373,11 +379,15 @@ tr.group th { background: var(--paper); color: var(--ink); font-size: .85rem; fo
       <h1>보드게임 정리함</h1>
       <p class="sub">비공개 · 사고 싶은 보드게임 아카이브 · 솔로 · 중간~고난도 · 한국 정발판 기준 · 보유 목록은 BG Stats</p>
     </div>
+    <div class="hrow">
     <nav class="tabs" aria-label="화면">
       <a href="#" aria-current="page">관심 게임</a>
       <a href="#plays" aria-current="false">플레이 기록</a>
       <a href="#money" aria-current="false">금액</a>
     </nav>
+    <button type="button" id="refresh" class="chip" aria-label="새로고침">↻</button>
+    </div>
+    <div id="ptr" class="ptr" aria-live="polite"></div>
   </header>
 
   <div id="tokenbox" hidden>
@@ -1394,6 +1404,29 @@ async function loadAll() {
   } catch (err) { showGate(`데이터를 불러오지 못했어요 (${err.message}). 잠시 뒤 새로고침해 주세요.`); }
 }
 loadAll();
+
+// 새로고침: 버튼, 또는 맨 위에서 아래로 당기기 (홈 화면 앱에는 브라우저 새로고침이 없어서)
+async function refresh() {
+  const b = document.getElementById("refresh"), ptr = document.getElementById("ptr");
+  if (b.getAttribute("aria-busy") === "true") return;
+  b.setAttribute("aria-busy", "true"); ptr.textContent = "불러오는 중…"; ptr.classList.add("show");
+  try { await loadAll(); ptr.textContent = "최신 상태예요"; }
+  finally { b.removeAttribute("aria-busy"); setTimeout(() => ptr.classList.remove("show"), 900); }
+}
+document.getElementById("refresh").addEventListener("click", refresh);
+let pullY = null;
+addEventListener("touchstart", e => { pullY = scrollY <= 0 && !document.body.classList.contains("noscroll") ? e.touches[0].clientY : null; }, { passive: true });
+addEventListener("touchmove", e => {
+  if (pullY == null) return;
+  const dy = e.touches[0].clientY - pullY, ptr = document.getElementById("ptr");
+  ptr.textContent = dy > 80 ? "놓으면 새로고침" : "아래로 당기면 새로고침";
+  ptr.classList.toggle("show", dy > 30);
+}, { passive: true });
+addEventListener("touchend", e => {
+  if (pullY == null) return;
+  const dy = e.changedTouches[0].clientY - pullY; pullY = null;
+  if (dy > 80) refresh(); else document.getElementById("ptr").classList.remove("show");
+});
 </script>
 
 </body>
