@@ -329,7 +329,12 @@ ul.reasons.detailed { gap: 10px; }
 .similar { margin: 0 0 10px; padding-left: 18px; display: grid; gap: 4px; }
 .tip { margin: 0; background: var(--accent-soft); border-radius: 8px; padding: 10px 14px; line-height: 1.7; }
 .tip strong { color: var(--accent); margin-right: 6px; }
-.dhero { width: 132px; aspect-ratio: 1; object-fit: contain; border-radius: 10px; background: var(--paper); margin-bottom: 6px; }
+.dhero { width: 132px; aspect-ratio: 1; object-fit: contain; border-radius: 10px; background: var(--paper); flex: none; }
+.d-top { display: flex; gap: 14px; align-items: flex-start; }
+.d-id { display: grid; gap: 4px; min-width: 0; align-content: start; padding-top: 44px; }
+.d-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.d-acts .chip { font-size: .82rem; padding: 6px 12px; }
+@media (max-width: 400px) { .dhero { width: 112px; } }
 .drawer.big .dhero { width: 180px; }
 .oin { font: inherit; font-size: .85rem; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); width: 100%; min-width: 7.5em; }
 .osave { font-size: .78rem; padding: 2px 10px; }
@@ -682,7 +687,6 @@ function statsSection(g) {
     <h3>플레이 통계 <span class="small">${st.n ? `총 ${st.n}회` : "아직 기록 없음"}</span></h3>
     <div class="stiles">${st.tiles.map(([k, v]) => `<div class="stile"><span class="k">${k}</span><b>${esc(v)}</b></div>`).join("")}</div>
     <div class="sbars" role="img" aria-label="최근 12개월 플레이 횟수">${st.months.map(([m, c]) => `<div class="sbar" title="${m}: ${c}회"><i style="height:${c / top * 100}%"></i><span>${Number(m.slice(5))}</span></div>`).join("")}</div>
-    <button class="chip" data-pnew="${esc(g.name_ko)}">+ 플레이 기록하기</button>
   </section>`;
 }
 function detail(g) {
@@ -699,9 +703,14 @@ function detail(g) {
   ].filter(Boolean);
   return `
   <header class="d-head">
-    ${imgOf(g)?.startsWith("https://") ? `<img class="dhero" src="${esc(imgOf(g))}" alt="">` : ""}
-    <div class="title-row"><h2>${esc(g.name_ko)}</h2><button class="chip refresh" data-refresh="${g.id}">정보 업데이트</button></div>
-    <span class="en">${esc(g.name_en)}${b.year ? ` · ${b.year}` : ""}</span>
+    <div class="d-top">
+      ${imgOf(g)?.startsWith("https://") ? `<img class="dhero" src="${esc(imgOf(g))}" alt="">` : ""}
+      <div class="d-id">
+        <h2>${esc(g.name_ko)}</h2>
+        <span class="en">${esc(g.name_en)}${b.year ? ` · ${b.year}` : ""}</span>
+        <div class="d-acts"><button class="chip primary" data-pnew="${esc(g.name_ko)}">+ 플레이 기록</button><button class="chip refresh" data-refresh="${g.id}">정보 업데이트</button></div>
+      </div>
+    </div>
     <p class="facts">${facts.map(esc).join(" · ")}</p>
     ${own ? "" : `<p class="price-line">${focusPrice(g).label} <strong>${priceValue(g)}</strong>${OWNED.includes(g.decision) ? "" : (() => { const e = g.editions.find(e => e.price_krw === shownPrice(g) && e.price_krw != null); return e ? ` <span class="small">${esc(e.name)}${e.checked ? ` · ${e.checked} 확인` : ""}</span>` : ""; })()}</p>`}
     ${b.mechanics.length ? `<div class="tags">${b.mechanics.map(m => `<span class="tag">${esc(m)}</span>`).join("")}</div>` : ""}
