@@ -1677,10 +1677,9 @@ document.getElementById("playform").addEventListener("submit", e => {
 const sumPaid = list => list.reduce((a, o) => a + (o.paid_krw || 0), 0);
 const unknownNote = n => n ? ` <span class="small">+ 금액 미확인 ${n}건</span>` : "";
 
-// ---- 카드값: 매달 CARD_DAY일에 확정. CARD_DAY일 전까지 결제한 건이 그달 청구서에 들어간다 ----
-// shortcut: 확정일 당일 결제는 다음 달로 본다, 카드사 기준이 다르면 이 숫자만 바꾸면 됨
+// ---- 카드값: 전달 CARD_DAY+1일 ~ 이번 달 CARD_DAY일 결제분이 이번 달 CARD_DAY일에 확정 (예: 11/6~12/5 → 11월분, 12/5 확정) ----
 const CARD_DAY = 5;
-const billDate = d => { const [y, m, dd] = d.split("-").map(Number); const t = new Date(y, m - 1 + (dd < CARD_DAY ? 0 : 1), CARD_DAY); return t.toLocaleDateString("sv-SE"); };
+const billDate = d => { const [y, m, dd] = d.split("-").map(Number); const t = new Date(y, m - 1 + (dd <= CARD_DAY ? 0 : 1), CARD_DAY); return t.toLocaleDateString("sv-SE"); };
 const addMonths = (d, n) => { const [y, m] = d.split("-").map(Number); return new Date(y, m - 1 + n, CARD_DAY).toLocaleDateString("sv-SE"); };
 const instLabel = o => o.installment === 0 ? "카드 아님" : (o.installment ?? 1) > 1 ? `${o.installment}개월 할부` : "일시불";
 // 청구서별로 나눈 금액: 할부는 n개월로 나누고 남는 원은 첫 달에
