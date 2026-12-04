@@ -194,10 +194,6 @@ ol.timeline time { font-family: var(--f-data); font-size: .8rem; color: var(--mu
 .billlist li { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; }
 .billlist li .small { grid-column: 1; }
 .billlist li b { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
-.ogrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 12px 10px; }
-.otile { display: grid; gap: 3px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: center; cursor: pointer; }
-.otile .timg { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: var(--card); display: grid; place-items: center; font-size: 1.5rem; }
-.otile .oname { font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .money > section:first-child { border-top: 0; padding-top: 0; }
 /* 폰: 구매 내역 표를 카드처럼 (게임·금액 / 날짜·구분·배송 / 패키지) */
 @media (max-width: 640px) {
@@ -399,7 +395,6 @@ tr.group th { background: var(--paper); color: var(--ink); font-size: .85rem; fo
     <div class="hrow">
     <nav class="tabs" aria-label="화면">
       <a href="#" aria-current="page">관심 게임</a>
-      <a href="#owned" aria-current="false">보유</a>
       <a href="#plays" aria-current="false">플레이 기록</a>
       <a href="#money" aria-current="false">금액</a>
     </nav>
@@ -420,7 +415,6 @@ tr.group th { background: var(--paper); color: var(--ink); font-size: .85rem; fo
   <p id="toast" class="toast" aria-live="polite" hidden></p>
 
   <div id="interest" class="view"></div>
-  <div id="owned" class="view" hidden></div>
   <div id="plays" class="view" hidden></div>
   <div id="money" class="detail money" hidden></div>
   <div id="pform" class="drawer" hidden>
@@ -885,7 +879,7 @@ const STAGES = [
   ["ship", "배송 대기", "샀고 받기를 기다리는 중", false],
   ["review", "검토 중", "지금 살 수 있는 관심 게임", false],
   ["wait", "기다리는 중", "한국어판·일정 미정", false],
-  ["got", "받은 게임", "받은 뒤로는 BG Stats에서 관리", true],
+  ["got", "보유", "가지고 있는 게임", false],
   ["no", "안 살 게임", "미구매로 정한 게임", true]
 ];
 function stageOf(g) {
@@ -1156,38 +1150,7 @@ function renderCollageEditor() {
     </div>`).join("")}</div>${pform.photos.length > 1 ? `<p class="small">배치를 고르고 ‹ › 로 순서를 바꿔요. 보이는 그대로 저장돼요.</p>` : ""}` : "";
   hydratePhotos(el);
 }
-// ---- 보유 탭: 가진 게임으로 바로 플레이 기록, 안 가진 게임도 기록 ----
-const ostate = { q: "" };
-function ownedLists() {
-  const owned = new Map();
-  for (const g of COLL?.games || []) if (g.status === "보유" || g.status === "확장만 보유") owned.set(g.name, gameImage(g.name));
-  for (const g of GAMES) if (g.decision === "보유" && !owned.has(g.name_ko)) owned.set(g.name_ko, g.image);
-  const known = new Set([...owned.keys(), ...GAMES.map(g => g.name_ko), ...(COLL?.games || []).map(g => g.name)]);
-  const others = [...new Set(PLAYS.map(p => p.game).filter(n => n && !known.has(n)))];
-  return { owned: [...owned.keys()].sort((a, b) => a.localeCompare(b, "ko")), others: others.sort((a, b) => a.localeCompare(b, "ko")) };
-}
-const playCount = n => PLAYS.filter(p => p.game === n).length;
-function renderOwned() {
-  document.getElementById("owned").innerHTML = `
-    <div class="ctools">
-      <input id="o-q" type="search" placeholder="보유 게임 검색" value="${esc(ostate.q)}" aria-label="보유 게임 검색">
-      <button class="chip primary" data-pnew>+ 목록에 없는 게임 기록</button>
-    </div>
-    <div id="o-body"></div>`;
-  renderOwnedBody();
-}
-function renderOwnedBody() {
-  const nz = t => (t ?? "").toLowerCase().replace(/\s+/g, ""), q = nz(ostate.q);
-  const { owned, others } = ownedLists();
-  const tile = n => `<button class="otile" data-pfor="${esc(n)}" aria-label="${esc(n)} 플레이 기록하기">${imgTag(gameImage(n), 'class="timg"') || `<span class="timg noimg">${esc(n.slice(0, 1))}</span>`}<span class="oname">${esc(n)}</span><span class="small">${playCount(n) ? `${playCount(n)}회 기록` : "+ 기록"}</span></button>`;
-  const sec = (title, desc, list) => list.length ? `<section class="stage"><h2 class="stage-h"><span class="stage-t">${title}</span><span class="small">${list.length}개 · ${desc}</span></h2><div class="ogrid">${list.map(tile).join("")}</div></section>` : "";
-  const f = l => l.filter(n => !q || nz(n).includes(q));
-  document.getElementById("o-body").innerHTML = (sec("보유", "누르면 바로 플레이 기록", f(owned)) + sec("보유 아님", "친구 집·카페에서 한 게임", f(others))) || `<p class="none">${q ? "검색 결과가 없어요." : "보유 게임이 없어요."}</p>`;
-  hydratePhotos(document.getElementById("o-body"));
-}
-document.addEventListener("input", e => { if (e.target.id === "o-q") { ostate.q = e.target.value; renderOwnedBody(); } });
-document.addEventListener("click", e => { const t = e.target.closest("[data-pfor]"); if (t) openPlayForm(null, t.dataset.pfor); });
-function openPlayForm(id, presetGame) {
+function openPlayForm(id) {
   const p = id ? PLAYS.find(x => x.id === id) : null;
   pform = {
     editId: p?.id ?? null,
@@ -1204,7 +1167,7 @@ function openPlayForm(id, presetGame) {
   document.getElementById("playform").reset();
   document.getElementById("pform-title").textContent = p ? "플레이 기록 수정" : "플레이 기록";
   document.getElementById("pf-date").value = p?.date ?? TODAY;
-  document.getElementById("pf-game").value = p?.game ?? presetGame ?? "";
+  document.getElementById("pf-game").value = p?.game ?? "";
   document.getElementById("pf-min").value = p?.minutes ?? "";
   document.getElementById("pf-minq").innerHTML = [30, 60, 90, 120].map(n => `<button type="button" class="chip fchip" data-pmin="${n}">${n}분</button>`).join("");
   document.getElementById("pf-oneline").value = p?.oneline ?? "";
@@ -1458,11 +1421,11 @@ function renderMoney() {
   </section>`;
 }
 
-const VIEWS = { "": [["interest"], () => renderInterest()], "#owned": [["owned"], () => renderOwned()], "#plays": [["plays"], () => renderPlays()], "#money": [["money"], () => renderMoney()] };
+const VIEWS = { "": [["interest"], () => renderInterest()], "#plays": [["plays"], () => renderPlays()], "#money": [["money"], () => renderMoney()] };
 function route() {
   const key = VIEWS[location.hash] ? location.hash : "";
   const show = VIEWS[key][0];
-  for (const id of ["interest", "owned", "plays", "money"]) document.getElementById(id).hidden = !show.includes(id);
+  for (const id of ["interest", "plays", "money"]) document.getElementById(id).hidden = !show.includes(id);
   document.querySelectorAll(".tabs a").forEach(a => a.setAttribute("aria-current", (a.getAttribute("href") === "#" ? "" : a.getAttribute("href")) === key ? "page" : "false"));
   VIEWS[key][1]();
   if (drawerOpen) renderDrawer();
