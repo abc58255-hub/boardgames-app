@@ -1147,7 +1147,7 @@ const thumb = (g, cls) => { const src = imgOf(g); return src && src.startsWith("
 
 // 묶음은 내가 정한 상태로 나눈다 (살 수 있는지는 카드의 상태 줄에 보여 준다)
 const STAGES = [
-  ["now", "지금 결정", "펀딩·선주문 진행 중, 아직 안 삼", false],
+  ["now", "지금 결정", "펀딩·선주문 진행 중, 아직 안 정함", false],
   ["buy", "살 것", "구매예정", false],
   ["think", "고민 중", "미분류 · 보류", false],
   ["ship", "배송 대기", "샀고 받기를 기다리는 중", false],
@@ -1158,9 +1158,10 @@ function stageOf(g) {
   const wantsExp = g.expansions.some(x => x.decision === "구매예정");
   if (g.decision === "구매완료" || (g.decision === "보유" && g.expansions.some(x => x.decision === "구매완료"))) return "ship";
   if (g.decision === "미구매") return "no";
-  if (g.decision === "보유" && !wantsExp) return "got";
-  if (liveFund(g)) return "now";
-  if (g.decision === "구매예정" || g.decision === "보유") return "buy";
+  // 정한 상태가 먼저: 펀딩 중이어도 구매예정이면 '살 것', 보류면 '고민 중'. 아직 안 정한 것만 '지금 결정'
+  if (g.decision === "보유") return wantsExp ? "buy" : liveFund(g) ? "now" : "got";
+  if (g.decision === "구매예정") return "buy";
+  if (g.decision === "미분류" && liveFund(g)) return "now";
   return "think";
 }
 // 아직 살 수 없음: 가격이 없거나 절판·입고 대기, 또는 펀딩 예정
