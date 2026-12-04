@@ -392,6 +392,11 @@ ul.reasons.detailed { gap: 10px; }
 .pfcoop button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
 .pfstats { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 4px 10px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 18%, var(--paper)); font-size: .82rem; }
 .pfstats:empty { display: none; }
+.pfreview textarea { min-height: 7em; }
+.starpick.big .star { font-size: 1.9rem; }
+.photodrop { display: grid !important; justify-items: center; gap: 4px; padding: 26px 12px; border: 2px dashed var(--line); border-radius: 12px; color: var(--accent); font-size: 1.05rem; font-weight: 600 !important; cursor: pointer; text-align: center; }
+.photodrop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.pfphotos.dragover .photodrop { border-color: var(--accent); }
 .pfstats b { text-align: right; font-variant-numeric: tabular-nums; }
 .pform h2 { margin: 0; font-size: 1.3rem; }
 .pform label { display: grid; gap: 4px; font-size: .9rem; font-weight: 500; }
@@ -506,31 +511,28 @@ tr.group th { background: var(--paper); color: var(--ink); font-size: .85rem; fo
           <label class="pfcell"><span class="pfic" aria-hidden="true">⏱</span><input id="pf-min" type="number" min="0" inputmode="numeric" placeholder="시간 (분)" aria-label="플레이 시간(분)"></label>
           <label class="pfcell"><span class="pfic" aria-hidden="true">🌱</span><span class="grow">첫 플레이</span><input id="pf-first" type="checkbox"></label>
           <button type="button" class="pfcell" data-ptoggle="pf-expsec"><span class="pfic" aria-hidden="true">🧩</span><span id="pf-expsum" class="grow">확장 없음</span><span class="chev">›</span></button>
-          <button type="button" class="pfcell" data-ptoggle="pf-notes"><span class="pfic" aria-hidden="true">💬</span><span id="pf-notesum" class="grow">의견 없음</span><span class="chev">›</span></button>
+          <div class="pfcell"><span class="pfic" aria-hidden="true">🏆</span><div class="seg" role="group" aria-label="결과 방식"><button type="button" class="chip" data-pmode="score">점수</button><button type="button" class="chip" data-pmode="coop">협력</button></div></div>
         </div>
         <div id="pf-placeq" class="ctools qrow"></div>
         <div id="pf-minq" class="ctools qrow"></div>
         <div id="pf-expsec" class="pfpanel" hidden><div id="pf-exps" class="ctools"></div></div>
-        <div id="pf-notes" class="pfpanel" hidden>
-          <div id="pf-stars" class="starpick" role="group" aria-label="별점"></div>
-          <input id="pf-oneline" maxlength="60" placeholder="한줄평 (목록에 보여요)" aria-label="한줄평">
-          <textarea id="pf-review" rows="4" placeholder="긴 후기 (펼치면 보여요)" aria-label="긴 후기"></textarea>
-        </div>
 
-        <div class="pfhead">
-          <span>플레이어</span>
-          <div class="seg" role="group" aria-label="결과 방식"><button type="button" class="chip" data-pmode="score">점수</button><button type="button" class="chip" data-pmode="coop">협력</button></div>
-        </div>
+        <div class="pfhead"><span>함께한 사람</span><span class="small" id="pf-scorehint">점수 칸에 바로 입력 · 가장 높은 점수가 승리</span></div>
         <div id="pf-players" class="pfplayers"></div>
-        <div class="pf-addrow"><input id="pf-newname" placeholder="플레이어 추가 (쉼표로 여러 명)" autocomplete="off" aria-label="플레이어 추가"><button type="button" class="chip" data-paddp>추가</button></div>
-        <div class="ctools"><button type="button" class="chip" data-psolo>솔로</button><span id="pf-recent" class="ctools"></span></div>
+        <div class="pf-addrow"><input id="pf-newname" placeholder="이름 입력 후 엔터" autocomplete="off" enterkeyhint="done" aria-label="함께한 사람 추가"><button type="button" class="chip" data-paddp>추가</button></div>
+        <div id="pf-recent" class="ctools"></div>
         <div id="pf-coop" class="pfcoop" hidden><button type="button" data-presult="성공">🏆 전원 승리</button><button type="button" data-presult="실패">💀 모두 졌다</button></div>
-        <p class="small" id="pf-scorehint">가장 높은 점수가 자동으로 승리로 표시돼요.</p>
 
-        <section class="pfsec">
+        <section class="pfsec pfreview">
+          <h3>소감</h3>
+          <div id="pf-stars" class="starpick big" role="group" aria-label="별점"></div>
+          <input id="pf-oneline" maxlength="60" placeholder="한 줄 소감 (목록에 보여요)" aria-label="한 줄 소감">
+          <textarea id="pf-review" rows="5" placeholder="오늘 플레이는 어땠나요? 기억하고 싶은 장면, 전략, 아쉬운 점…" aria-label="긴 소감"></textarea>
+        </section>
+
+        <section class="pfsec pfphotos">
           <h3>사진</h3>
-          <label class="filebtn">사진 추가 (여러 장 가능)<input id="pf-photo" type="file" accept="image/*" multiple></label>
-          <p class="small droptip">사진을 여기로 끌어다 놓아도 돼요. 사진 칸을 끌어서 순서를 바꿀 수 있어요.</p>
+          <label class="photodrop">📷 사진 추가<span class="small">여러 장 가능 · 노트북에선 끌어다 놓기</span><input id="pf-photo" type="file" accept="image/*" multiple></label>
           <div id="pf-layouts" class="ctools"></div>
           <div id="pf-collage"></div>
         </section>
@@ -1290,13 +1292,12 @@ function renderPlayerRows() {
   document.getElementById("pf-recent").innerHTML = recentPlayers().filter(n => !have.has(n)).map(n => `<button type="button" class="chip fchip" data-padd="${esc(n)}">+ ${esc(n)}</button>`).join("");
 }
 function renderStars() {
-  setTimeout(renderNoteSum);
   document.getElementById("pf-stars").innerHTML = [1, 2, 3, 4, 5].map(n => `<button type="button" class="star${n <= pform.rating ? " on" : ""}" data-star="${n}" aria-label="별점 ${n}점" aria-pressed="${n === pform.rating}">★</button>`).join("");
 }
 function renderMode() {
   document.querySelectorAll("[data-pmode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.pmode === pform.mode));
   document.getElementById("pf-coop").hidden = pform.mode !== "coop";
-  document.getElementById("pf-scorehint").hidden = pform.mode === "coop";
+  document.getElementById("pf-scorehint").textContent = pform.mode === "coop" ? "아래에서 결과를 골라요" : "점수 칸에 바로 입력 · 가장 높은 점수가 승리";
   document.querySelectorAll("[data-presult]").forEach(b => b.setAttribute("aria-pressed", b.dataset.presult === pform.result));
   renderPlayerRows();
 }
@@ -1318,7 +1319,7 @@ function renderGameBits() {
   renderPlayerRows();
 }
 // 의견 요약: 별점·한줄평
-const renderNoteSum = () => { const o = document.getElementById("pf-oneline").value.trim(); document.getElementById("pf-notesum").textContent = [pform.rating ? "★".repeat(pform.rating) : "", o].filter(Boolean).join(" · ") || "의견 없음"; };
+
 function renderCollageEditor() {
   document.getElementById("pf-layouts").innerHTML = pform.photos.length > 1 ? Object.entries(LAYOUTS).map(([k, v]) => `<button type="button" class="chip fchip" data-playout="${k}" aria-pressed="${pform.layout === k}">${v.label}</button>`).join("") : "";
   const el = document.getElementById("pf-collage");
@@ -1348,7 +1349,7 @@ function openPlayForm(id, presetGame) {
   };
   document.getElementById("playform").reset();
   document.getElementById("pform-title").textContent = p ? "플레이 수정" : "새로운 플레이";
-  document.getElementById("pf-notes").hidden = !(p?.review || p?.oneline); document.getElementById("pf-expsec").hidden = !p?.expansions?.length;
+document.getElementById("pf-expsec").hidden = !p?.expansions?.length;
   document.getElementById("pf-date").value = p?.date ?? TODAY;
   document.getElementById("pf-game").value = p?.game ?? presetGame ?? "";
   document.getElementById("pf-min").value = p?.minutes ?? "";
@@ -1458,7 +1459,7 @@ document.getElementById("pform").addEventListener("click", e => {
   const a = e.target.closest("[data-padd]"); if (a) { pform.players.push({ name: a.dataset.padd, score: "" }); return renderPlayerRows(); }
   if (e.target.closest("[data-paddp]")) {
     const inp = document.getElementById("pf-newname");
-    for (const n of inp.value.split(",").map(s => s.trim()).filter(Boolean)) { remember("p-people", n); if (!pform.players.some(p => p.name === n)) pform.players.push({ name: n, score: "" }); }
+    const n = inp.value.trim(); if (n) { remember("p-people", n); if (!pform.players.some(p => p.name === n)) pform.players.push({ name: n, score: "" }); }
     inp.value = ""; return renderPlayerRows();
   }
   const rm = e.target.closest("[data-prem]"); if (rm) { pform.players.splice(Number(rm.dataset.prem), 1); return renderPlayerRows(); }
@@ -1481,7 +1482,6 @@ document.getElementById("pform").addEventListener("input", e => {
   if (e.target.id === "pf-game") renderGameBits();
   if (e.target.id === "pf-first") pform.firstTouched = true;
   if (e.target.id === "pf-place") renderPlaces();
-  if (e.target.id === "pf-oneline") renderNoteSum();
   if (e.target.id === "pf-photo") {
     addPhotoFiles([...(e.target.files || [])]);
     e.target.value = "";
