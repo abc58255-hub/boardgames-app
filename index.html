@@ -1055,12 +1055,14 @@ function renderInterestBody() {
   const sugg = g => on("suggest") && g.decision === "미분류" && g.suggestion ? `<span class="small">Claude 제안: ${esc(g.suggestion)}</span>` : "";
   const ownLine = g => { const ps = PLAYS.filter(p => p.game === g.name_ko).sort((a, b) => b.date.localeCompare(a.date)); return ps.length ? `${ps.length}회 플레이 · 마지막 ${ps[0].date}` : "아직 플레이 기록 없음"; };
   const info = g => `${on("status") ? `<span class="small cline">${esc(iscope === "owned" && scopeStage(g) === "own" && !liveFund(g) ? ownLine(g) : statusLine(g))}</span>` : ""}${metaLine(g) ? `<span class="small">${esc(metaLine(g))}</span>` : ""}${sugg(g)}`;
+  // 본판은 가졌고 확장만 오는 중이면 "확장" 표시
+  const xship = g => g.decision === "보유" && g.expansions.some(x => x.decision === "구매완료") ? `<span class="pill d-done" title="확장 배송 대기">확장</span>` : "";
   const badges = g => `${on("dday") ? ddayPill(g, "cstat") : ""}${on("exp") ? expBadge(g) : ""}`;
   const row = g => istate.view === "tile"
     ? `<button class="ctile" data-open="${g.id}" aria-label="${esc(g.name_ko)}" title="${esc(g.name_ko)}">${thumb(g, "timg")}${badges(g)}</button>`
     : istate.view === "card"
-    ? `<button class="ccard" data-open="${g.id}"><span class="cimgwrap">${thumb(g, "cimg")}${badges(g)}</span><span class="cname">${esc(g.name_ko)}</span>${info(g)}<span class="cb">${on("pill") ? pill(g.decision) : ""}</span></button>`
-    : `<button class="crow" data-open="${g.id}"><span class="cimgwrap cthumbwrap">${thumb(g, "cthumb")}${on("exp") ? expBadge(g) : ""}</span><span class="cmain"><span class="cname">${esc(g.name_ko)}</span>${info(g)}</span><span class="cb">${on("dday") ? ddayPill(g) : ""}${on("pill") ? pill(g.decision) : ""}</span></button>`;
+    ? `<button class="ccard" data-open="${g.id}"><span class="cimgwrap">${thumb(g, "cimg")}${badges(g)}</span><span class="cname">${esc(g.name_ko)}</span>${info(g)}<span class="cb">${xship(g)}${on("pill") ? pill(g.decision) : ""}</span></button>`
+    : `<button class="crow" data-open="${g.id}"><span class="cimgwrap cthumbwrap">${thumb(g, "cthumb")}${on("exp") ? expBadge(g) : ""}</span><span class="cmain"><span class="cname">${esc(g.name_ko)}</span>${info(g)}</span><span class="cb">${on("dday") ? ddayPill(g) : ""}${xship(g)}${on("pill") ? pill(g.decision) : ""}</span></button>`;
   const html = (iscope === "owned" ? OSTAGES : STAGES.filter(st => st[0] !== "got")).map(([key, title, desc, folded]) => {
     const list = items.filter(g => scopeStage(g) === key);
     if (!list.length) return "";
