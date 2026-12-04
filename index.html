@@ -176,6 +176,21 @@ ol.timeline time { font-family: var(--f-data); font-size: .8rem; color: var(--mu
 .tabs a[aria-current="page"] { background: var(--ink); color: var(--paper); }
 .tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .money > section:first-child { border-top: 0; padding-top: 0; }
+/* 폰: 구매 내역 표를 카드처럼 (게임·금액 / 날짜·구분·배송 / 패키지) */
+@media (max-width: 640px) {
+  .otable thead { display: none; }
+  .otable, .otable tbody { display: block; }
+  .otable tr.group { display: flex; justify-content: space-between; }
+  .otable tr.group th { display: block; }
+  .otable tr.group th:empty { display: none; }
+  .otable tr:not(.group) { display: grid; grid-template-columns: auto auto 1fr; grid-template-areas: "game game amt" "date type del" "pkg pkg pkg"; gap: 3px 10px; padding: 12px 8px; border-bottom: 1px solid var(--line); }
+  .otable tr:not(.group) td { display: block; padding: 0; border: 0; text-align: left; white-space: normal; }
+  .otable .m-game { grid-area: game; font-weight: 600; }
+  .otable .m-amt { grid-area: amt; font-weight: 600; justify-self: end; }
+  .otable .m-date { grid-area: date; } .otable .m-type { grid-area: type; } .otable .m-del { grid-area: del; }
+  .otable .m-pkg { grid-area: pkg; }
+  .otable .m-date, .otable .m-type, .otable .m-del, .otable .m-pkg { font-size: .85rem; color: var(--muted); }
+}
 .money a, .detail td a { color: var(--accent); }
 .fundlist { display: grid; gap: 14px; }
 .fcard { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; display: grid; gap: 12px; }
@@ -1319,17 +1334,17 @@ function renderMoney() {
 
   <section>
     <h3>구매 내역</h3>
-    ${orders.length ? `<div class="tablebox"><table>
+    ${orders.length ? `<div class="tablebox"><table class="otable">
       <thead><tr><th>결제일</th><th>게임</th><th>구분</th><th>패키지</th><th>금액</th><th>배송</th></tr></thead>
       ${Object.entries(byMonth).map(([y, list]) => `<tbody>
         <tr class="group"><th colspan="4">${esc(monthLabel(y))} · ${list.length}건</th><th class="num">${won(sumPaid(list))}${unknownNote(list.filter(o => o.paid_krw == null).length)}</th><th></th></tr>
         ${list.map(o => `<tr>
-          <td class="num">${o.date ?? "—"}</td>
-          <td><a href="#" data-goto="${o.game.id}">${esc(o.game.name_ko)}</a></td>
-          <td>${esc(o.type ?? "—")}</td>
-          <td>${esc(o.package ?? "—")}</td>
-          <td class="num">${won(o.paid_krw)}</td>
-          <td>${o.received ? "받음" : `대기${o.delivery ? ` · ${esc(o.delivery)}` : ""}`}</td>
+          <td class="num m-date">${o.date ?? "—"}</td>
+          <td class="m-game"><a href="#" data-goto="${o.game.id}">${esc(o.game.name_ko)}</a></td>
+          <td class="m-type">${esc(o.type ?? "—")}</td>
+          <td class="m-pkg">${esc(o.package ?? "—")}</td>
+          <td class="num m-amt">${won(o.paid_krw)}</td>
+          <td class="m-del">${o.received ? "받음" : `대기${o.delivery ? ` · ${esc(o.delivery)}` : ""}`}</td>
         </tr>`).join("")}
       </tbody>`).join("")}
     </table></div>` : `<p class="none">아직 기록된 구매가 없어요. 관심 게임에서 '구매완료'를 누르면 결제일(펀딩이면 결제 예정일) 기준으로 구매 기록이 생기고, 상세 화면에서 금액을 입력할 수 있어요.</p>`}
