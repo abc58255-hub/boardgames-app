@@ -258,6 +258,8 @@ ol.timeline time { font-family: var(--f-data); font-size: .8rem; color: var(--mu
 .cimgwrap { position: relative; display: block; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: color-mix(in srgb, var(--line) 60%, var(--paper)); }
 .xcount { position: absolute; top: 6px; right: 6px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--good); color: var(--card); font-size: .75rem; font-weight: 700; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--card); }
 .cstat { position: absolute; left: 6px; bottom: 6px; }
+.cpills { position: absolute; left: 5px; bottom: 5px; right: 5px; display: flex; flex-wrap: wrap; gap: 3px; }
+.cpills:empty { display: none; }
 .ctile { position: relative; }
 .xbadge { position: absolute; right: 4px; top: 4px; padding: 1px 6px; border-radius: 999px; background: rgb(0 0 0 / .72); color: #fff; font-size: .68rem; font-weight: 600; line-height: 1.5; white-space: nowrap; }
 .xbadge small { font-size: .62rem; opacity: .8; margin-left: 1px; }
@@ -842,11 +844,20 @@ async function saveChange(id, apply) {
   } catch (err) { route(); say(err.message); }
 }
 
+// 이 확장이 들어 있는 주문 (이름 앞부분으로 찾음)
+const xcore = n => n.split(" (")[0].replace(/ 확장$/, "");
+const coversX = (o, x) => o.package === x.name || (x.bundle && o.package?.startsWith(x.bundle)) || (o.includes || []).some(n => n.includes(xcore(x.name)));
 const saveDecision = (id, d) => saveChange(id, g => {
   if (g.decision === d) return null;
   const prev = g.decision; g.decision = d;
-  if (d === "보유") (g.orders || []).filter(o => o.type !== "확장" && !o.received).forEach(o => { o.received = true; });
   let note = "";
+  if (d === "보유") {
+    (g.orders || []).filter(o => o.type !== "확장" && !o.received).forEach(o => { o.received = true; });
+    const openX = (g.orders || []).filter(o => o.type === "확장" && !o.received);
+    const got = g.expansions.filter(x => x.decision === "구매완료" && !openX.some(o => coversX(o, x)));
+    got.forEach(x => { x.decision = "보유"; });
+    if (got.length) note = ` · 같이 산 확장 ${got.length}개도 보유로`;
+  }
   if (d === "구매완료" && !(g.orders || []).some(o => o.type !== "확장" && !o.received)) {
     const f = liveFund(g);
     (g.orders ??= []).unshift({ date: payDate(f), type: "본판", package: g.name_ko, includes: [], paid_krw: null, where: f?.platform ?? null, delivery: f?.estimated_delivery ?? null, received: false });
@@ -860,12 +871,18 @@ const saveExpansion = (id, name, d) => saveChange(id, g => {
   const prev = x.decision ?? "미분류";
   if (prev === d) return null;
   x.decision = d;
-  if (d === "보유" && !g.expansions.some(e => e.decision === "구매완료")) (g.orders || []).filter(o => o.type === "확장" && !o.received).forEach(o => { o.received = true; });
+  if (d === "보유") for (const o of (g.orders || []).filter(o => o.type === "확장" && !o.received)) {
+    const xs = g.expansions.filter(e => coversX(o, e));
+    if (xs.length ? xs.every(e => e.decision === "보유") : !g.expansions.some(e => e.decision === "구매완료")) o.received = true;
+  }
   let note = "";
-  if (d === "구매완료" && !(g.orders || []).some(o => o.type === "확장" && o.package === x.name)) {
+  if (d === "구매완료" && !(g.orders || []).some(o => coversX(o, x))) {
     const f = liveFund(g);
-    (g.orders ??= []).unshift({ date: payDate(f), type: "확장", package: x.name, includes: [], paid_krw: x.price_krw ?? null, where: f?.platform ?? null, delivery: f?.estimated_delivery ?? null, received: false });
-    note = ` · 결제일 ${payDate(f)} 기록`;
+    const tier = x.bundle && g.fundings.flatMap(f => f.tiers).find(t => t.name === x.bundle);
+    const members = x.bundle ? g.expansions.filter(e => e.bundle === x.bundle) : [x];
+    members.forEach(e => { e.decision = "구매완료"; });
+    (g.orders ??= []).unshift({ date: payDate(f), type: "확장", package: x.bundle ?? x.name, includes: members.map(e => e.name), paid_krw: tier ? tier.price_krw : x.price_krw ?? null, where: f?.platform ?? null, delivery: f?.estimated_delivery ?? null, received: false });
+    note = ` · 결제일 ${payDate(f)} 기록${x.bundle ? ` (묶음 '${x.bundle}' ${members.length}종)` : ""}`;
   }
   return `확장 '${name}' 분류: ${prev} → ${d}${note}`;
 });
@@ -1032,10 +1049,10 @@ const metaLine = g => {
     on("plays") && `${ps.length}회 플레이`, on("rating") && (rs.length ? `★ ${Math.round(rs.reduce((a, x) => a + x, 0) / rs.length * 10) / 10}` : g.my_rating ? `★ ${g.my_rating}/10` : null)].filter(Boolean).join(" · ");
 };
 let iscope = "interest";
-const OSTAGES = [["oship", "확장 배송 대기", "확장이 오는 중", false], ["own", "보유", "가지고 있는 게임", false]];
+const OSTAGES = [["own", "보유", "가지고 있는 게임", false]];
 // 보유 탭은 본판 보유 게임만. 관심 게임에는 보유 게임 중 펀딩 중이거나 확장을 사려는 것만 남긴다
-const inScope = g => iscope === "owned" ? g.decision === "보유" : g.decision !== "보유" || !!liveFund(g) || g.expansions.some(x => x.decision === "구매예정");
-const scopeStage = g => iscope === "owned" ? (g.expansions.some(x => x.decision === "구매완료") ? "oship" : "own") : stageOf(g);
+const inScope = g => iscope === "owned" ? g.decision === "보유" : g.decision !== "보유" || !!liveFund(g) || g.expansions.some(x => x.decision === "구매예정" || x.decision === "구매완료");
+const scopeStage = g => iscope === "owned" ? "own" : stageOf(g);
 function renderInterest() {
   document.getElementById("interest").innerHTML = `
     <div class="ctools">
@@ -1055,14 +1072,14 @@ function renderInterestBody() {
   const sugg = g => on("suggest") && g.decision === "미분류" && g.suggestion ? `<span class="small">Claude 제안: ${esc(g.suggestion)}</span>` : "";
   const ownLine = g => { const ps = PLAYS.filter(p => p.game === g.name_ko).sort((a, b) => b.date.localeCompare(a.date)); return ps.length ? `${ps.length}회 플레이 · 마지막 ${ps[0].date}` : "아직 플레이 기록 없음"; };
   const info = g => `${on("status") ? `<span class="small cline">${esc(iscope === "owned" && scopeStage(g) === "own" && !liveFund(g) ? ownLine(g) : statusLine(g))}</span>` : ""}${metaLine(g) ? `<span class="small">${esc(metaLine(g))}</span>` : ""}${sugg(g)}`;
-  // 본판은 가졌고 확장만 오는 중이면 "확장" 표시
-  const xship = g => g.decision === "보유" && g.expansions.some(x => x.decision === "구매완료") ? `<span class="pill d-done" title="확장 배송 대기">확장</span>` : "";
-  const badges = g => `${on("dday") ? ddayPill(g, "cstat") : ""}${on("exp") ? expBadge(g) : ""}`;
+  // 본판은 가졌고 확장을 사는 중(구매예정·배송 대기)이면 D-day처럼 '확장 구매'
+  const xbuy = g => g.decision === "보유" && g.expansions.some(x => x.decision === "구매예정" || x.decision === "구매완료") ? `<span class="pill d-buy">확장 구매</span>` : "";
+  const badges = g => `<span class="cpills">${on("dday") ? ddayPill(g) : ""}${xbuy(g)}</span>${on("exp") ? expBadge(g) : ""}`;
   const row = g => istate.view === "tile"
     ? `<button class="ctile" data-open="${g.id}" aria-label="${esc(g.name_ko)}" title="${esc(g.name_ko)}">${thumb(g, "timg")}${badges(g)}</button>`
     : istate.view === "card"
-    ? `<button class="ccard" data-open="${g.id}"><span class="cimgwrap">${thumb(g, "cimg")}${badges(g)}</span><span class="cname">${esc(g.name_ko)}</span>${info(g)}<span class="cb">${xship(g)}${on("pill") ? pill(g.decision) : ""}</span></button>`
-    : `<button class="crow" data-open="${g.id}"><span class="cimgwrap cthumbwrap">${thumb(g, "cthumb")}${on("exp") ? expBadge(g) : ""}</span><span class="cmain"><span class="cname">${esc(g.name_ko)}</span>${info(g)}</span><span class="cb">${on("dday") ? ddayPill(g) : ""}${xship(g)}${on("pill") ? pill(g.decision) : ""}</span></button>`;
+    ? `<button class="ccard" data-open="${g.id}"><span class="cimgwrap">${thumb(g, "cimg")}${badges(g)}</span><span class="cname">${esc(g.name_ko)}</span>${info(g)}<span class="cb">${on("pill") ? pill(g.decision) : ""}</span></button>`
+    : `<button class="crow" data-open="${g.id}"><span class="cimgwrap cthumbwrap">${thumb(g, "cthumb")}${on("exp") ? expBadge(g) : ""}</span><span class="cmain"><span class="cname">${esc(g.name_ko)}</span>${info(g)}</span><span class="cb">${on("dday") ? ddayPill(g) : ""}${xbuy(g)}${on("pill") ? pill(g.decision) : ""}</span></button>`;
   const html = (iscope === "owned" ? OSTAGES : STAGES.filter(st => st[0] !== "got")).map(([key, title, desc, folded]) => {
     const list = items.filter(g => scopeStage(g) === key);
     if (!list.length) return "";
