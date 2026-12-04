@@ -907,10 +907,19 @@ function statusLine(g) {
 const ddayPill = (g, cls = "") => { const f = liveFund(g); return f?.end ? `<span class="pill dday ${cls}">${days(f.end) <= 0 ? "D-DAY" : `D-${days(f.end)}`}</span>` : ""; };
 
 const istate = { view: store.get("i-view", "list"), sort: store.get("i-sort", "deadline"), q: "" };
+// 가까운 날짜: 진행 중 펀딩 마감 → 예정 펀딩 시작 → 아직 안 받은 주문의 도착 예정일
+const dateKey = g => {
+  const f = liveFund(g) ?? g.fundings.find(x => x.korean && x.status === "예정" && x.start);
+  if (f) return fundKey(f);
+  return (g.orders || []).filter(o => !o.received && o.delivery).map(o => o.delivery.slice(0, 10)).sort()[0] ?? "9999";
+};
+// 가격: 살 수 있는 가격, 없으면 이미 낸 금액
+const sortPrice = g => focusPrice(g).price ?? ((g.orders || []).reduce((a, o) => a + (o.paid_krw || 0), 0) || 1e12);
 const ISORT = {
-  deadline: (a, b) => (liveFund(a) ? fundKey(liveFund(a)) : "9999").localeCompare(liveFund(b) ? fundKey(liveFund(b)) : "9999") || ISORT.name(a, b),
+  deadline: (a, b) => dateKey(a).localeCompare(dateKey(b)) || ISORT.name(a, b),
   updated: (a, b) => b.updated.localeCompare(a.updated) || ISORT.name(a, b),
-  price: (a, b) => (focusPrice(a).price ?? 1e12) - (focusPrice(b).price ?? 1e12) || ISORT.name(a, b),
+  price: (a, b) => sortPrice(a) - sortPrice(b) || ISORT.name(a, b),
+  priceDesc: (a, b) => (sortPrice(b) % 1e12) - (sortPrice(a) % 1e12) || ISORT.name(a, b),
   name: (a, b) => a.name_ko.localeCompare(b.name_ko, "ko")
 };
 
@@ -919,7 +928,7 @@ function renderInterest() {
     <div class="ctools">
       <input id="i-q" type="search" placeholder="관심 게임 검색" value="${esc(istate.q)}" aria-label="관심 게임 검색">
       <div class="seg" role="group" aria-label="보기 방식">${[["list", "리스트"], ["card", "카드"], ["tile", "격자"]].map(([v, t]) => `<button class="chip" data-iview="${v}" aria-pressed="${istate.view === v}">${t}</button>`).join("")}</div>
-      <select id="i-sort" aria-label="정렬">${[["deadline", "마감 임박순"], ["updated", "최근 업데이트순"], ["price", "가격 낮은순"], ["name", "이름순"]].map(([v, t]) => `<option value="${v}"${istate.sort === v ? " selected" : ""}>${t}</option>`).join("")}</select>
+      <select id="i-sort" aria-label="정렬">${[["deadline", "날짜 가까운순 (마감·도착)"], ["updated", "최근 업데이트순"], ["price", "가격 낮은순"], ["priceDesc", "가격 높은순"], ["name", "이름순"]].map(([v, t]) => `<option value="${v}"${istate.sort === v ? " selected" : ""}>${t}</option>`).join("")}</select>
     </div>
     <div id="i-body" class="stages"></div>`;
   renderInterestBody();
