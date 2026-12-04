@@ -303,7 +303,36 @@ ul.reasons.detailed { gap: 10px; }
 .pfrow { display: grid; grid-template-columns: 1fr 7em auto; gap: 8px; align-items: center; }
 .pfname { font-weight: 600; }
 .pf-addrow { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
-.pf-preview { max-height: 220px; width: auto; max-width: 100%; border-radius: 8px; justify-self: start; }
+/* 사진 콜라주: 4칸 격자, 사진마다 1~2칸 가로·세로 */
+.collage { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: minmax(64px, 1fr); grid-auto-flow: dense; gap: 4px; }
+.collage .cell { position: relative; overflow: hidden; border-radius: 6px; background: var(--paper); aspect-ratio: auto; min-height: 64px; }
+.collage .cell img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.collage .w2 { grid-column: span 2; } .collage .h2 { grid-row: span 2; }
+.collage.edit { grid-auto-rows: 84px; }
+.cellbar { position: absolute; left: 4px; right: 4px; bottom: 4px; display: flex; gap: 3px; justify-content: center; flex-wrap: wrap; }
+.cellbar button { font: inherit; font-size: .72rem; padding: 2px 7px; border-radius: 999px; border: 0; background: rgb(0 0 0 / .6); color: #fff; cursor: pointer; }
+.cellbar button:disabled { opacity: .35; cursor: default; }
+.pcard.has-photos { grid-template-columns: 1fr; }
+.pacts { display: flex; gap: 14px; }
+.collage .w4 { grid-column: span 4; }
+.pfsec { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.pfsec h3 { margin: 0; font-size: .95rem; }
+.pfgrid2 { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-items: end; }
+.pflab { display: grid; gap: 4px; font-size: .9rem; font-weight: 500; }
+.qbtns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.qbtns input { width: 5.5em; }
+.gtiles { display: grid; grid-auto-flow: column; grid-auto-columns: 84px; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.gtile { display: grid; gap: 4px; font: inherit; font-size: .75rem; color: var(--ink); background: none; border: 2px solid transparent; border-radius: 10px; padding: 2px; cursor: pointer; text-align: center; }
+.gtile img, .gtile .noimg { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 8px; background: var(--paper); display: grid; place-items: center; }
+.gtile span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gtile[aria-pressed="true"] { border-color: var(--accent); }
+.pfcheck { display: flex !important; align-items: center; gap: 8px; }
+.filebtn { display: inline-flex !important; width: fit-content; padding: 6px 14px; border: 1px dashed var(--accent); border-radius: 999px; color: var(--accent); cursor: pointer; font-size: .9rem; }
+.filebtn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.savebtn { justify-self: stretch; padding: 10px; font-size: 1rem; }
+.pbadges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.oneline { margin: 2px 0 0; font-weight: 500; }
+.pmore summary { cursor: pointer; font-size: .85rem; color: var(--accent); }
 .pf-starrow { display: flex; gap: 10px; align-items: center; font-size: .9rem; font-weight: 500; }
 .starpick { display: flex; gap: 2px; }
 .star { font-size: 1.7rem; line-height: 1; background: none; border: 0; padding: 2px; color: var(--line); cursor: pointer; }
@@ -352,22 +381,63 @@ tr.group th { background: var(--paper); color: var(--ink); font-size: .85rem; fo
       <div class="drawer-bar"><button class="chip" data-pclose>닫기</button></div>
       <form id="playform" class="pform">
         <h2 id="pform-title">플레이 기록</h2>
-        <label>날짜 <input id="pf-date" type="date" required></label>
-        <label>게임 <input id="pf-game" list="pf-games" required placeholder="게임 이름 (목록에서 고르거나 직접 입력)" autocomplete="off"></label>
-        <datalist id="pf-games"></datalist>
-        <label>사진 <input id="pf-photo" type="file" accept="image/*"></label>
-        <img id="pf-preview" class="pf-preview" alt="선택한 사진 미리보기" hidden>
-        <fieldset>
-          <legend>함께한 사람 · 점수</legend>
+
+        <section class="pfsec">
+          <h3>게임</h3>
+          <div id="pf-recentgames" class="gtiles"></div>
+          <input id="pf-game" list="pf-games" placeholder="게임 이름 검색 (보유·관심 게임)" autocomplete="off" aria-label="게임">
+          <datalist id="pf-games"></datalist>
+        </section>
+
+        <section class="pfsec pfgrid2">
+          <label>날짜 <input id="pf-date" type="date"></label>
+          <div class="pflab">플레이 시간
+            <div class="qbtns"><input id="pf-min" type="number" min="0" inputmode="numeric" placeholder="분" aria-label="플레이 시간(분)">
+              <span id="pf-minq"></span></div>
+          </div>
+        </section>
+
+        <section class="pfsec">
+          <h3>함께한 사람</h3>
           <div id="pf-players" class="pfplayers"></div>
-          <div class="pf-addrow"><input id="pf-newname" placeholder="이름 추가 (쉼표로 여러 명)" autocomplete="off"><button type="button" class="chip" data-paddp>추가</button></div>
-          <div id="pf-recent" class="ctools"></div>
-        </fieldset>
-        <label>플레이 시간(분) <input id="pf-min" type="number" min="0" inputmode="numeric"></label>
-        <div class="pf-starrow"><span>별점</span><div id="pf-stars" class="starpick" role="group" aria-label="별점"></div></div>
-        <label>소감 <textarea id="pf-review" rows="4" placeholder="어땠는지 짧게 남겨 보세요"></textarea></label>
+          <div class="pf-addrow"><input id="pf-newname" placeholder="이름 추가 (쉼표로 여러 명)" autocomplete="off" aria-label="함께한 사람 추가"><button type="button" class="chip" data-paddp>추가</button></div>
+          <div class="ctools"><button type="button" class="chip" data-psolo>솔로</button><span id="pf-recent" class="ctools"></span></div>
+        </section>
+
+        <section class="pfsec">
+          <h3>결과</h3>
+          <div class="seg" role="group" aria-label="결과 방식"><button type="button" class="chip" data-pmode="score">점수</button><button type="button" class="chip" data-pmode="coop">협력 (성공/실패)</button></div>
+          <div id="pf-coop" class="ctools" hidden><button type="button" class="chip" data-presult="성공">성공</button><button type="button" class="chip" data-presult="실패">실패</button></div>
+          <p class="small" id="pf-scorehint">점수는 위 사람 옆 칸에 입력해요. 가장 높은 사람이 자동으로 (승)이 돼요.</p>
+        </section>
+
+        <section class="pfsec" id="pf-expsec" hidden>
+          <h3>사용한 확장</h3>
+          <div id="pf-exps" class="ctools"></div>
+        </section>
+
+        <section class="pfsec">
+          <h3>별점 · 후기</h3>
+          <div id="pf-stars" class="starpick" role="group" aria-label="별점"></div>
+          <input id="pf-oneline" maxlength="60" placeholder="한줄평 (목록에 보여요)" aria-label="한줄평">
+          <textarea id="pf-review" rows="4" placeholder="긴 후기 (펼치면 보여요)" aria-label="긴 후기"></textarea>
+        </section>
+
+        <section class="pfsec pfgrid2">
+          <label class="pfcheck"><input id="pf-first" type="checkbox"> 첫 플레이</label>
+          <label>장소 <input id="pf-place" list="pf-places" placeholder="집, 보드게임 카페 등" autocomplete="off"></label>
+          <datalist id="pf-places"></datalist>
+        </section>
+
+        <section class="pfsec">
+          <h3>사진</h3>
+          <label class="filebtn">사진 추가 (여러 장 가능)<input id="pf-photo" type="file" accept="image/*" multiple></label>
+          <div id="pf-layouts" class="ctools"></div>
+          <div id="pf-collage"></div>
+        </section>
+
         <p class="small notice">기록과 사진은 비공개 저장소에 저장돼요. 토큰이 있는 사람만 볼 수 있어요.</p>
-        <button type="submit" class="chip primary">저장</button>
+        <button type="submit" id="pf-save" class="chip primary savebtn">저장</button>
       </form>
     </div>
   </div>
@@ -893,7 +963,12 @@ function hydratePhotos(root) {
 }
 let PLAYS = [];
 const pstate = { view: store.get("p-view", "list"), month: TODAY.slice(0, 7), day: null, del: null };
-let pform = { players: [{ name: "나", score: "" }], rating: 0 };
+let pform = null;
+
+// 사진은 [{ path, w, h }] (w·h: 1 또는 2칸). 예전 기록의 photo 하나도 읽어 준다
+const photosOf = p => p.photos?.length ? p.photos : p.photo ? [{ path: p.photo, w: 2, h: 2 }] : [];
+const SIZES = [[1, 1], [2, 1], [1, 2], [2, 2]];
+const SIZE_LABEL = { "1x1": "작게", "2x1": "가로", "1x2": "세로", "2x2": "크게" };
 
 const gameNames = () => [...new Set([...GAMES.map(g => g.name_ko), ...(COLL?.games || []).map(g => g.name)])].sort((a, b) => a.localeCompare(b, "ko"));
 const gameImage = name => GAMES.find(g => g.name_ko === name)?.image ?? (COLL?.games || []).find(g => g.name === name)?.image ?? null;
@@ -904,19 +979,23 @@ const recentPlayers = () => {
 };
 const stars = r => r ? `<span class="stars" aria-label="별점 ${r}점">${"★".repeat(r)}<span class="off">${"★".repeat(5 - r)}</span></span>` : "";
 const winners = p => { const sc = (p.players || []).filter(x => typeof x.score === "number"); if (sc.length < 2) return new Set(); const m = Math.max(...sc.map(x => x.score)); return new Set(sc.filter(x => x.score === m).map(x => x.name)); };
-const playImg = p => p.photo ? { gh: p.photo } : gameImage(p.game);
+const firstImg = p => { const ph = photosOf(p)[0]; return ph ? { gh: ph.path } : gameImage(p.game); };
 const imgTag = (src, attrs) => src?.gh ? `<img ${attrs} data-ghimg="${esc(src.gh)}" alt="">` : src && src.startsWith("https://") ? `<img ${attrs} src="${esc(src)}" alt="" loading="lazy">` : "";
+const collage = list => `<div class="collage">${list.map(ph => `<div class="cell w${ph.w} h${ph.h}"><img data-ghimg="${esc(ph.path)}" alt=""></div>`).join("")}</div>`;
 
 function playCard(p) {
-  const w = winners(p), img = playImg(p);
-  return `<article class="pcard">
-    ${imgTag(img, 'class="pphoto"') || `<span class="pphoto noimg">${esc((p.game || "?").slice(0, 1))}</span>`}
+  const w = winners(p), ph = photosOf(p);
+  return `<article class="pcard${ph.length ? " has-photos" : ""}">
+    ${ph.length ? collage(ph) : imgTag(gameImage(p.game), 'class="pphoto"') || `<span class="pphoto noimg">${esc((p.game || "?").slice(0, 1))}</span>`}
     <div class="pinfo">
       <div class="prow"><strong>${esc(p.game)}</strong><span class="small">${esc(p.date)}${p.minutes ? ` · ${p.minutes}분` : ""}</span></div>
       ${stars(p.rating)}
       ${(p.players || []).length ? `<div class="small">${p.players.map(x => `${esc(x.name)}${typeof x.score === "number" ? ` ${x.score}점` : ""}${w.has(x.name) ? " (승)" : ""}`).join(" · ")}</div>` : ""}
-      ${p.review ? `<p class="preview">${esc(p.review)}</p>` : ""}
-      <button class="linkbtn pdel" data-pdel="${esc(p.id)}">${pstate.del === p.id ? "한 번 더 누르면 삭제돼요" : "삭제"}</button>
+      ${p.result || p.first || p.place ? `<div class="pbadges">${p.result ? `<span class="pill ${p.result === "성공" ? "d-buy" : "d-no"}">협력 ${esc(p.result)}</span>` : ""}${p.first ? `<span class="pill d-done">첫 플레이</span>` : ""}${p.place ? `<span class="small">@ ${esc(p.place)}</span>` : ""}</div>` : ""}
+      ${p.expansions?.length ? `<div class="small">확장: ${p.expansions.map(esc).join(", ")}</div>` : ""}
+      ${p.oneline ? `<p class="oneline">${esc(p.oneline)}</p>` : ""}
+      ${p.review ? `<details class="pmore"><summary>후기 보기</summary><p class="preview">${esc(p.review)}</p></details>` : ""}
+      <div class="pacts"><button class="linkbtn" data-pedit="${esc(p.id)}">수정</button><button class="linkbtn pdel" data-pdel="${esc(p.id)}">${pstate.del === p.id ? "한 번 더 누르면 삭제돼요" : "삭제"}</button></div>
     </div>
   </article>`;
 }
@@ -939,17 +1018,16 @@ function renderPlaysBody() {
     el.innerHTML = sorted.length ? `<div class="plist">${sorted.map(playCard).join("")}</div>` : `<p class="none">아직 기록이 없어요. [+ 플레이 기록하기]로 첫 판을 남겨 보세요.</p>`;
     return hydratePhotos(el);
   }
-  // 달력
   const [y, m] = pstate.month.split("-").map(Number);
-  const first = new Date(y, m - 1, 1), daysIn = new Date(y, m, 0).getDate(), lead = first.getDay();
+  const daysIn = new Date(y, m, 0).getDate(), lead = new Date(y, m - 1, 1).getDay();
   const byDay = {};
   for (const p of PLAYS) if (p.date?.startsWith(pstate.month)) (byDay[p.date] ??= []).push(p);
   const cells = [];
   for (let i = 0; i < lead; i++) cells.push(`<span class="cday empty"></span>`);
   for (let d = 1; d <= daysIn; d++) {
-    const key = `${pstate.month}-${String(d).padStart(2, "0")}`, list = byDay[key] || [], img = list.length ? playImg(list[0]) : null;
+    const key = `${pstate.month}-${String(d).padStart(2, "0")}`, list = byDay[key] || [];
     cells.push(`<button class="cday${list.length ? " has" : ""}${key === TODAY ? " today" : ""}${key === pstate.day ? " sel" : ""}" data-pday="${key}" aria-label="${m}월 ${d}일${list.length ? `, ${list.length}판` : ""}">
-      ${imgTag(img, "")}
+      ${list.length ? imgTag(firstImg(list[0]), "") : ""}
       <span class="dnum">${d}</span>${list.length > 1 ? `<span class="dcount">${list.length}</span>` : ""}
     </button>`);
   }
@@ -961,12 +1039,28 @@ function renderPlaysBody() {
   hydratePhotos(el);
 }
 
-// 입력 폼
+// ---- 입력·수정 폼 (한 화면) ----
+// 사진 배치 템플릿: 사진 순서대로 칸 크기를 정한다 (4칸 격자 기준)
+const LAYOUTS = {
+  hero: { label: "큰 사진 강조", size: i => i === 0 ? [2, 2] : [1, 1] },
+  grid: { label: "2열 격자", size: () => [2, 2] },
+  band: { label: "가로 띠", size: () => [4, 1] },
+  mosaic: { label: "모자이크", size: i => [[2, 2], [2, 1], [1, 1], [1, 1], [2, 1], [1, 2]][i % 6] }
+};
+const applyLayout = () => pform.photos.forEach((ph, i) => { [ph.w, ph.h] = LAYOUTS[pform.layout].size(i); });
+const recentGames = () => [...new Set([...PLAYS].sort((a, b) => b.date.localeCompare(a.date)).map(p => p.game))].slice(0, 8);
+const ownedExpansions = name => {
+  const c = (COLL?.games || []).find(g => g.name === name), a = GAMES.find(g => g.name_ko === name);
+  return [...new Set([...(c?.expansions || []).map(x => x.name), ...(a?.expansions || []).filter(x => x.decision === "보유").map(x => x.name)])];
+};
+const places = () => [...new Set(PLAYS.map(p => p.place).filter(Boolean))];
+
 function renderPlayerRows() {
+  const coop = pform.mode === "coop";
   document.getElementById("pf-players").innerHTML = pform.players.map((p, i) => `<div class="pfrow">
     <span class="pfname">${esc(p.name)}</span>
-    <input class="oin num" type="number" inputmode="decimal" placeholder="점수" value="${esc(p.score)}" data-pscore="${i}" aria-label="${esc(p.name)} 점수">
-    ${p.name === "나" ? "" : `<button type="button" class="chip" data-prem="${i}" aria-label="${esc(p.name)} 빼기">빼기</button>`}
+    ${coop ? "<span></span>" : `<input class="oin num" type="number" inputmode="decimal" placeholder="점수" value="${esc(p.score)}" data-pscore="${i}" aria-label="${esc(p.name)} 점수">`}
+    ${p.name === "나" ? "<span></span>" : `<button type="button" class="chip" data-prem="${i}" aria-label="${esc(p.name)} 빼기">빼기</button>`}
   </div>`).join("");
   const have = new Set(pform.players.map(p => p.name));
   document.getElementById("pf-recent").innerHTML = recentPlayers().filter(n => !have.has(n)).map(n => `<button type="button" class="chip fchip" data-padd="${esc(n)}">+ ${esc(n)}</button>`).join("");
@@ -974,18 +1068,72 @@ function renderPlayerRows() {
 function renderStars() {
   document.getElementById("pf-stars").innerHTML = [1, 2, 3, 4, 5].map(n => `<button type="button" class="star${n <= pform.rating ? " on" : ""}" data-star="${n}" aria-label="별점 ${n}점" aria-pressed="${n === pform.rating}">★</button>`).join("");
 }
-function openPlayForm() {
-  pform = { players: [{ name: "나", score: "" }], rating: 0 };
-  const f = document.getElementById("playform"); f.reset();
-  document.getElementById("pf-date").value = TODAY;
+function renderMode() {
+  document.querySelectorAll("[data-pmode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.pmode === pform.mode));
+  document.getElementById("pf-coop").hidden = pform.mode !== "coop";
+  document.getElementById("pf-scorehint").hidden = pform.mode === "coop";
+  document.querySelectorAll("[data-presult]").forEach(b => b.setAttribute("aria-pressed", b.dataset.presult === pform.result));
+  renderPlayerRows();
+}
+function renderGameBits() {
+  const name = document.getElementById("pf-game").value.trim();
+  document.getElementById("pf-recentgames").innerHTML = recentGames().map(n => `<button type="button" class="gtile" data-pgame="${esc(n)}" aria-pressed="${n === name}">${imgTag(gameImage(n), "") || `<span class="noimg">${esc(n.slice(0, 1))}</span>`}<span>${esc(n)}</span></button>`).join("");
+  const exps = ownedExpansions(name);
+  pform.exps = pform.exps.filter(x => exps.includes(x));
+  document.getElementById("pf-expsec").hidden = !exps.length;
+  document.getElementById("pf-exps").innerHTML = exps.map(x => `<button type="button" class="chip fchip" data-pexp="${esc(x)}" aria-pressed="${pform.exps.includes(x)}">${esc(x)}</button>`).join("");
+  // 이 게임 기록이 없으면 첫 플레이로 미리 체크 (새 기록일 때만)
+  if (!pform.editId && name && !pform.firstTouched) document.getElementById("pf-first").checked = !PLAYS.some(p => p.game === name);
+  hydratePhotos(document.getElementById("pf-recentgames"));
+}
+function renderCollageEditor() {
+  document.getElementById("pf-layouts").innerHTML = pform.photos.length > 1 ? Object.entries(LAYOUTS).map(([k, v]) => `<button type="button" class="chip fchip" data-playout="${k}" aria-pressed="${pform.layout === k}">${v.label}</button>`).join("") : "";
+  const el = document.getElementById("pf-collage");
+  el.innerHTML = pform.photos.length ? `<div class="collage edit">${pform.photos.map((ph, i) => `<div class="cell w${ph.w} h${ph.h}">
+      ${ph.url ? `<img src="${esc(ph.url)}" alt="">` : `<img data-ghimg="${esc(ph.path)}" alt="">`}
+      <div class="cellbar">
+        <button type="button" data-pphmove="-1" data-i="${i}" aria-label="앞으로" ${i === 0 ? "disabled" : ""}>‹</button>
+        <button type="button" data-pphmove="1" data-i="${i}" aria-label="뒤로" ${i === pform.photos.length - 1 ? "disabled" : ""}>›</button>
+        <button type="button" data-pphdel data-i="${i}" aria-label="사진 빼기">✕</button>
+      </div>
+    </div>`).join("")}</div>${pform.photos.length > 1 ? `<p class="small">배치를 고르고 ‹ › 로 순서를 바꿔요. 보이는 그대로 저장돼요.</p>` : ""}` : "";
+  hydratePhotos(el);
+}
+function openPlayForm(id) {
+  const p = id ? PLAYS.find(x => x.id === id) : null;
+  pform = {
+    editId: p?.id ?? null,
+    players: p ? p.players.map(x => ({ name: x.name, score: x.score ?? "" })) : [{ name: "나", score: "" }],
+    rating: p?.rating ?? 0,
+    mode: p?.result ? "coop" : "score",
+    result: p?.result ?? null,
+    exps: [...(p?.expansions || [])],
+    layout: p?.layout ?? "hero",
+    photos: p ? photosOf(p).map(x => ({ ...x })) : [],
+    removed: [],
+    firstTouched: !!p
+  };
+  document.getElementById("playform").reset();
+  document.getElementById("pform-title").textContent = p ? "플레이 기록 수정" : "플레이 기록";
+  document.getElementById("pf-date").value = p?.date ?? TODAY;
+  document.getElementById("pf-game").value = p?.game ?? "";
+  document.getElementById("pf-min").value = p?.minutes ?? "";
+  document.getElementById("pf-minq").innerHTML = [30, 60, 90, 120].map(n => `<button type="button" class="chip fchip" data-pmin="${n}">${n}분</button>`).join("");
+  document.getElementById("pf-oneline").value = p?.oneline ?? "";
+  document.getElementById("pf-review").value = p?.review ?? "";
+  document.getElementById("pf-first").checked = !!p?.first;
+  document.getElementById("pf-place").value = p?.place ?? "";
   document.getElementById("pf-games").innerHTML = gameNames().map(n => `<option value="${esc(n)}"></option>`).join("");
-  document.getElementById("pf-preview").hidden = true;
-  renderPlayerRows(); renderStars();
+  document.getElementById("pf-places").innerHTML = places().map(n => `<option value="${esc(n)}"></option>`).join("");
+  renderMode(); renderStars(); renderGameBits(); renderCollageEditor();
   document.getElementById("pform").hidden = false;
   document.body.classList.add("noscroll");
   document.getElementById("pf-game").focus();
 }
-function closePlayForm() { document.getElementById("pform").hidden = true; document.body.classList.remove("noscroll"); }
+function closePlayForm() {
+  for (const ph of pform?.photos || []) if (ph.url) URL.revokeObjectURL(ph.url);
+  document.getElementById("pform").hidden = true; document.body.classList.remove("noscroll");
+}
 
 // 사진은 긴 변 1280px JPEG로 줄여서 올린다
 function shrinkPhoto(file) {
@@ -1018,19 +1166,36 @@ async function editPlays(mutate, message) {
   await ghCheck(await fetch(api, { method: "PUT", headers: ghHeaders(), body: JSON.stringify({ message, content: b64encode(JSON.stringify(data, null, 2) + "\n"), ...(sha ? { sha } : {}) }) }), "기록 저장");
   PLAYS = data;
 }
-async function savePlay(entry, file) {
+async function deletePhotoFile(path, game) {
+  const api = `https://api.github.com/repos/${REPO}/contents/${path}`;
+  const r = await fetch(api, { headers: ghHeaders(), cache: "no-store" });
+  if (r.ok) { const { sha } = await r.json(); await fetch(api, { method: "DELETE", headers: ghHeaders(), body: JSON.stringify({ message: `플레이 사진 삭제: ${game}`, sha }) }); }
+  photoCache.delete(path);
+}
+async function savePlay(entry, photos, removed, editId) {
   say("저장하는 중…");
   try {
-    if (file) {
-      const path = `photos/${entry.id}.jpg`;
-      await ghCheck(await fetch(`https://api.github.com/repos/${REPO}/contents/${path}`, { method: "PUT", headers: ghHeaders(), body: JSON.stringify({ message: `플레이 사진: ${entry.game} ${entry.date}`, content: await shrinkPhoto(file) }) }), "사진 올리기");
-      entry.photo = path;
+    const saved = [];
+    for (const [n, ph] of photos.entries()) {
+      if (ph.file) {
+        const path = `photos/${entry.id}-${Date.now().toString(36)}${n}.jpg`;
+        say(`사진 올리는 중… (${n + 1}/${photos.length})`);
+        await ghCheck(await fetch(`https://api.github.com/repos/${REPO}/contents/${path}`, { method: "PUT", headers: ghHeaders(), body: JSON.stringify({ message: `플레이 사진: ${entry.game} ${entry.date}`, content: await shrinkPhoto(ph.file) }) }), "사진 올리기");
+        saved.push({ path, w: ph.w, h: ph.h });
+      } else saved.push({ path: ph.path, w: ph.w, h: ph.h });
     }
-    await editPlays(d => d.push(entry), `플레이 기록: ${entry.game} ${entry.date}`);
+    entry.photos = saved;
+    entry.layout = pform.layout;
+    delete entry.photo;
+    await editPlays(d => {
+      const i = editId ? d.findIndex(x => x.id === editId) : -1;
+      if (i >= 0) d[i] = { ...d[i], ...entry }; else d.push(entry);
+    }, `${editId ? "플레이 기록 수정" : "플레이 기록"}: ${entry.game} ${entry.date}`);
+    for (const path of removed) await deletePhotoFile(path, entry.game);
     closePlayForm();
     pstate.month = entry.date.slice(0, 7); pstate.day = entry.date;
     renderPlays();
-    say("기록했어요.");
+    say(editId ? "수정했어요." : "기록했어요.");
   } catch (err) { say(err.message); }
 }
 async function deletePlay(id) {
@@ -1038,17 +1203,14 @@ async function deletePlay(id) {
   try {
     const p = PLAYS.find(x => x.id === id);
     await editPlays(d => { const i = d.findIndex(x => x.id === id); if (i >= 0) d.splice(i, 1); }, `플레이 기록 삭제: ${p?.game ?? id}`);
-    if (p?.photo) {
-      const api = `https://api.github.com/repos/${REPO}/contents/${p.photo}`;
-      const r = await fetch(api, { headers: ghHeaders(), cache: "no-store" });
-      if (r.ok) { const { sha } = await r.json(); await fetch(api, { method: "DELETE", headers: ghHeaders(), body: JSON.stringify({ message: `플레이 사진 삭제: ${p.game}`, sha }) }); }
-    }
+    for (const ph of p ? photosOf(p) : []) await deletePhotoFile(ph.path, p.game);
     pstate.del = null; renderPlaysBody(); say("삭제했어요.");
   } catch (err) { say(err.message); }
 }
 
 document.getElementById("plays").addEventListener("click", e => {
   if (e.target.closest("[data-pnew]")) return openPlayForm();
+  const ed = e.target.closest("[data-pedit]"); if (ed) return openPlayForm(ed.dataset.pedit);
   const v = e.target.closest("[data-pview]"); if (v) { pstate.view = v.dataset.pview; store.set("p-view", pstate.view); return renderPlays(); }
   const mo = e.target.closest("[data-pmonth]");
   if (mo) { const [y, m] = pstate.month.split("-").map(Number); const d = new Date(y, m - 1 + Number(mo.dataset.pmonth), 1); pstate.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; pstate.day = null; return renderPlaysBody(); }
@@ -1066,29 +1228,57 @@ document.getElementById("pform").addEventListener("click", e => {
   }
   const rm = e.target.closest("[data-prem]"); if (rm) { pform.players.splice(Number(rm.dataset.prem), 1); return renderPlayerRows(); }
   const st = e.target.closest("[data-star]"); if (st) { const n = Number(st.dataset.star); pform.rating = pform.rating === n ? 0 : n; return renderStars(); }
+  if (e.target.closest("[data-psolo]")) { pform.players = pform.players.filter(p => p.name === "나"); return renderPlayerRows(); }
+  const gm = e.target.closest("[data-pgame]"); if (gm) { document.getElementById("pf-game").value = gm.dataset.pgame; return renderGameBits(); }
+  const mi = e.target.closest("[data-pmin]"); if (mi) { document.getElementById("pf-min").value = mi.dataset.pmin; return; }
+  const md = e.target.closest("[data-pmode]"); if (md) { pform.mode = md.dataset.pmode; if (pform.mode === "score") pform.result = null; return renderMode(); }
+  const rs = e.target.closest("[data-presult]"); if (rs) { pform.result = pform.result === rs.dataset.presult ? null : rs.dataset.presult; return renderMode(); }
+  const ex = e.target.closest("[data-pexp]"); if (ex) { const n = ex.dataset.pexp; pform.exps = pform.exps.includes(n) ? pform.exps.filter(x => x !== n) : [...pform.exps, n]; return renderGameBits(); }
+  const ly = e.target.closest("[data-playout]"); if (ly) { pform.layout = ly.dataset.playout; applyLayout(); return renderCollageEditor(); }
+  const mv = e.target.closest("[data-pphmove]");
+  if (mv) { const i = Number(mv.dataset.i), j = i + Number(mv.dataset.pphmove); [pform.photos[i], pform.photos[j]] = [pform.photos[j], pform.photos[i]]; applyLayout(); return renderCollageEditor(); }
+  const dp = e.target.closest("[data-pphdel]");
+  if (dp) { const [ph] = pform.photos.splice(Number(dp.dataset.i), 1); if (ph.path) pform.removed.push(ph.path); if (ph.url) URL.revokeObjectURL(ph.url); applyLayout(); return renderCollageEditor(); }
 });
 document.getElementById("pform").addEventListener("input", e => {
   if (e.target.dataset.pscore != null) pform.players[Number(e.target.dataset.pscore)].score = e.target.value;
+  if (e.target.id === "pf-game") renderGameBits();
+  if (e.target.id === "pf-first") pform.firstTouched = true;
   if (e.target.id === "pf-photo") {
-    const f = e.target.files?.[0], pv = document.getElementById("pf-preview");
-    if (f) { pv.src = URL.createObjectURL(f); pv.hidden = false; } else pv.hidden = true;
+    for (const f of e.target.files || []) pform.photos.push({ file: f, url: URL.createObjectURL(f), w: 1, h: 1 });
+    e.target.value = "";
+    applyLayout(); renderCollageEditor();
   }
 });
-document.getElementById("pf-newname").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); document.querySelector("[data-paddp]").click(); } });
+// 엔터로 저장되지 않게: 저장은 [저장] 버튼으로만. 이름 칸의 엔터는 사람 추가
+document.getElementById("playform").addEventListener("keydown", e => {
+  if (e.key !== "Enter" || e.target.tagName === "TEXTAREA" || e.isComposing) return;
+  e.preventDefault();
+  if (e.target.id === "pf-newname") document.querySelector("[data-paddp]").click();
+});
 document.getElementById("playform").addEventListener("submit", e => {
   e.preventDefault();
+  if (e.submitter?.id !== "pf-save") return;
   const game = document.getElementById("pf-game").value.trim();
   const date = document.getElementById("pf-date").value;
   if (!game || !date) return say("날짜와 게임을 입력해 주세요.");
-  const minutes = Number(document.getElementById("pf-min").value) || null;
+  const old = pform.editId ? PLAYS.find(x => x.id === pform.editId) : null;
   const entry = {
-    id: `${date}-${Math.random().toString(36).slice(2, 8)}`, date, game,
-    players: pform.players.map(p => ({ name: p.name, score: p.score === "" || isNaN(Number(p.score)) ? null : Number(p.score) })),
-    minutes, rating: pform.rating || null, review: document.getElementById("pf-review").value.trim() || null, photo: null,
-    created: new Date().toISOString()
+    id: old?.id ?? `${date}-${Math.random().toString(36).slice(2, 8)}`, date, game,
+    players: pform.players.map(p => ({ name: p.name, score: pform.mode === "coop" || p.score === "" || isNaN(Number(p.score)) ? null : Number(p.score) })),
+    minutes: Number(document.getElementById("pf-min").value) || null,
+    rating: pform.rating || null,
+    result: pform.mode === "coop" ? pform.result : null,
+    expansions: pform.exps,
+    oneline: document.getElementById("pf-oneline").value.trim() || null,
+    review: document.getElementById("pf-review").value.trim() || null,
+    first: document.getElementById("pf-first").checked,
+    place: document.getElementById("pf-place").value.trim() || null,
+    created: old?.created ?? new Date().toISOString(),
+    ...(old ? { edited: new Date().toISOString() } : {})
   };
-  const file = document.getElementById("pf-photo").files?.[0] ?? null;
-  withToken(() => savePlay(entry, file));
+  const { photos, removed, editId } = pform;
+  withToken(() => savePlay(entry, photos, removed, editId));
 });
 
 // ---- 금액 정리 화면 ----
