@@ -532,7 +532,9 @@ ul.reasons.detailed { gap: 10px; }
 .collage.edit { grid-auto-rows: 84px; }
 .coverbadge { position: absolute; left: 6px; top: 6px; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: #fff; font-size: .7rem; font-weight: 700; }
 .cellbar .hdl { touch-action: none; cursor: grab; font-size: .9rem; }
-.collage .cell.dragging { opacity: .5; }
+.collage .cell.dragging { opacity: .25; outline: 2px dashed var(--accent); outline-offset: -2px; }
+.dragghost { border-radius: 8px; overflow: hidden; box-shadow: 0 12px 30px rgb(0 0 0 / .45); transform: scale(1.04); }
+.dragghost img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .collage .cell.dropto { outline: 3px solid var(--accent); outline-offset: -3px; }
 button.cell { padding: 0; border: 0; cursor: zoom-in; display: block; }
 .pthumbc { position: relative; overflow: hidden; display: block; }
@@ -1641,25 +1643,46 @@ document.addEventListener("click", e => {
   if (e.target.closest("[data-cropreset]")) { cropping.c = { x: 50, y: 50, z: 1 }; document.getElementById("crop-z").value = 1; return applyCrop(); }
   if (e.target.closest("[data-cropok]")) { const c = cropping.c; pform.photos[cropping.i].crop = c.z === 1 && c.x === 50 && c.y === 50 ? undefined : c; document.getElementById("pf-crop").hidden = true; cropping = null; return renderCollageEditor(); }
 });
-// 순서 바꾸기: ⠿ 손잡이를 끌어서 다른 사진 위에 놓기 (마우스·손가락 모두)
+// 순서 바꾸기: ⠿를 잡으면 사진이 손가락을 따라오고, 다른 사진은 밀려나며 자리를 바꾼다
+let pkSeq = 0; const pk = ph => ph._k ??= ++pkSeq;
 let pdrag = null;
 document.addEventListener("pointerdown", e => {
   const h = e.target.closest("[data-pphdrag]"); if (!h) return;
-  e.preventDefault(); pdrag = { from: Number(h.dataset.i) }; h.setPointerCapture?.(e.pointerId);
-  h.closest(".cell").classList.add("dragging");
+  e.preventDefault();
+  const cell = h.closest(".cell"), r = cell.getBoundingClientRect(), wrap = document.getElementById("pf-collage");
+  const ghost = cell.cloneNode(true); ghost.querySelector(".cellbar")?.remove(); ghost.querySelector(".coverbadge")?.remove();
+  Object.assign(ghost.style, { position: "fixed", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", margin: 0, zIndex: 80, pointerEvents: "none" });
+  ghost.className = "cell dragghost"; document.body.appendChild(ghost);
+  pdrag = { k: cell.dataset.k, ghost, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, h: r.height };
+  wrap.setPointerCapture?.(e.pointerId);
+  cell.classList.add("dragging");
 });
 document.addEventListener("pointermove", e => {
   if (!pdrag) return;
-  document.querySelectorAll("#pf-collage .dropto").forEach(c => c.classList.remove("dropto"));
+  pdrag.ghost.style.left = e.clientX - pdrag.dx + "px"; pdrag.ghost.style.top = e.clientY - pdrag.dy + "px";
   const to = document.elementFromPoint(e.clientX, e.clientY)?.closest("#pf-collage [data-pcell]");
-  if (to) { to.classList.add("dropto"); pdrag.to = Number(to.dataset.pcell); }
+  if (!to || to.dataset.k === pdrag.k) return;
+  const from = pform.photos.findIndex(ph => String(pk(ph)) === pdrag.k), ti = Number(to.dataset.pcell);
+  const [ph] = pform.photos.splice(from, 1); pform.photos.splice(ti, 0, ph); applyLayout(); renderCollageEditor();
 });
 document.addEventListener("pointerup", () => {
   if (!pdrag) return;
-  const { from, to } = pdrag; pdrag = null;
-  if (to != null && to !== from) { const [ph] = pform.photos.splice(from, 1); pform.photos.splice(to, 0, ph); applyLayout(); }
-  renderCollageEditor();
+  const { ghost, k } = pdrag; pdrag = null;
+  const target = document.querySelector(`#pf-collage [data-k="${k}"]`);
+  if (target) { const r = target.getBoundingClientRect(); Object.assign(ghost.style, { transition: "all .18s ease", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" }); }
+  setTimeout(() => { ghost.remove(); renderCollageEditor(); }, 190);
 });
+// 바뀐 자리로 미끄러지듯 이동 (FLIP)
+function flip(el, before) {
+  el.querySelectorAll("[data-k]").forEach(c => {
+    const b = before.get(c.dataset.k); if (!b) return;
+    const a = c.getBoundingClientRect(); if (!a.width) return;
+    const dx = b.left - a.left, dy = b.top - a.top, sx = b.width / a.width, sy = b.height / a.height;
+    if (!dx && !dy && sx === 1 && sy === 1) return;
+    c.style.transition = "none"; c.style.transformOrigin = "0 0"; c.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
+    requestAnimationFrame(() => requestAnimationFrame(() => { c.style.transition = "transform .22s ease"; c.style.transform = ""; }));
+  });
+}
 // 크게 보기
 let lb = null;
 async function showLb() {
@@ -1702,7 +1725,8 @@ document.addEventListener("click", e => {
 function renderCollageEditor() {
   document.getElementById("pf-layouts").innerHTML = pform.photos.length > 1 ? Object.entries(LAYOUTS).map(([k, v]) => `<button type="button" class="chip fchip" data-playout="${k}" aria-pressed="${pform.layout === k}">${v.label}</button>`).join("") : "";
   const el = document.getElementById("pf-collage");
-  el.innerHTML = pform.photos.length ? `<div class="collage edit">${pform.photos.map((ph, i) => `<div class="cell w${ph.w} h${ph.h}" data-pcell="${i}">
+  const before = new Map([...el.querySelectorAll("[data-k]")].map(c => [c.dataset.k, c.getBoundingClientRect()]));
+  el.innerHTML = pform.photos.length ? `<div class="collage edit">${pform.photos.map((ph, i) => `<div class="cell w${ph.w} h${ph.h}${pdrag?.k === String(pk(ph)) ? " dragging" : ""}" data-pcell="${i}" data-k="${pk(ph)}">
       ${ph.url ? `<img src="${esc(ph.url)}" alt="" style="${cropStyle(ph.crop)}">` : `<img data-ghimg="${esc(ph.path)}" alt="" style="${cropStyle(ph.crop)}">`}
       ${i === 0 ? `<span class="coverbadge">대표</span>` : ""}
       <div class="cellbar">
@@ -1712,7 +1736,7 @@ function renderCollageEditor() {
         <button type="button" data-pphdel data-i="${i}" aria-label="사진 빼기">✕</button>
       </div>
     </div>`).join("")}</div>` : "";
-  hydratePhotos(el);
+  hydratePhotos(el); flip(el, before);
 }
 function openPlayForm(id, presetGame) {
   const p = id ? PLAYS.find(x => x.id === id) : null;
