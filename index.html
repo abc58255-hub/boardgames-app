@@ -266,6 +266,7 @@ ol.timeline time { font-family: var(--f-data); font-size: .8rem; color: var(--mu
 .cthumbwrap { flex: none; width: auto; aspect-ratio: auto; background: none; overflow: visible; }
 .cthumbwrap .xbadge { right: -6px; top: -6px; font-size: .6rem; padding: 0 5px; }
 .fieldset { padding: 8px 0; }
+.fieldfor { flex-basis: 100%; }
 .mylist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .mylist li { display: grid; grid-template-columns: 1.4em 1fr auto; gap: 6px; align-items: baseline; }
 .mylist li.xnone { opacity: .45; }
@@ -1271,7 +1272,11 @@ const ISORT = {
 
 // 카드에 보일 정보 고르기 (BG Stats처럼, 기기마다 기억)
 const IFIELDS = [["status", "상태 줄"], ["pill", "분류"], ["dday", "D-day"], ["exp", "확장 개수"], ["weight", "웨이트"], ["players", "인원"], ["time", "시간"], ["plays", "플레이 횟수"], ["rating", "내 별점"], ["suggest", "Claude 제안"]];
-let ifields = new Set(JSON.parse(store.get("i-fields", '["status","pill","dday","exp","suggest"]')));
+// 표시 정보는 탭(관심 게임·보유)과 보기(리스트·카드·격자)마다 따로 기억
+const fieldKey = () => `i-fields:${iscope}:${istate.view}`;
+const FIELD_DEFAULT = { list: ["status", "pill", "dday", "exp", "suggest"], card: ["status", "pill", "dday", "exp"], tile: ["dday", "exp"] };
+let ifields = new Set();
+const loadFields = () => { try { ifields = new Set(JSON.parse(store.get(fieldKey(), "null")) ?? FIELD_DEFAULT[istate.view] ?? FIELD_DEFAULT.list); } catch { ifields = new Set(FIELD_DEFAULT.list); } };
 const on = k => ifields.has(k);
 const metaLine = g => {
   const b = g.basic, ps = PLAYS.filter(p => p.game === g.name_ko), rs = ps.map(p => p.rating).filter(Boolean);
@@ -1284,6 +1289,7 @@ const OSTAGES = [["own", "보유", "가지고 있는 게임", false]];
 const inScope = g => iscope === "owned" ? g.decision === "보유" : g.decision !== "보유" || !!liveFund(g) || g.expansions.some(x => x.decision === "구매예정" || x.decision === "구매완료");
 const scopeStage = g => iscope === "owned" ? "own" : stageOf(g);
 function renderInterest() {
+  loadFields();
   document.getElementById("interest").innerHTML = `
     <div class="ctools">
       <input id="i-q" type="search" placeholder="${iscope === "owned" ? "보유 게임" : "관심 게임"} 검색" value="${esc(istate.q)}" aria-label="게임 검색">
@@ -1291,7 +1297,7 @@ function renderInterest() {
       <button class="chip" data-ifset aria-expanded="false">⚙ 표시 정보</button>
       <select id="i-sort" aria-label="정렬">${[["deadline", "날짜 가까운순 (마감·도착)"], ["updated", "최근 업데이트순"], ["price", "가격 낮은순"], ["priceDesc", "가격 높은순"], ["name", "이름순"]].map(([v, t]) => `<option value="${v}"${istate.sort === v ? " selected" : ""}>${t}</option>`).join("")}</select>
     </div>
-    <div id="i-fields" class="ctools fieldset" hidden>${IFIELDS.map(([k, t]) => `<button class="chip fchip" data-ifield="${k}" aria-pressed="${on(k)}">${t}</button>`).join("")}</div>
+    <div id="i-fields" class="ctools fieldset" hidden><span class="small fieldfor">${iscope === "owned" ? "보유" : "관심 게임"} · ${{ list: "리스트", card: "카드", tile: "격자" }[istate.view]} 보기에 적용</span>${IFIELDS.map(([k, t]) => `<button class="chip fchip" data-ifield="${k}" aria-pressed="${on(k)}">${t}</button>`).join("")}</div>
     <div id="i-body" class="stages"></div>`;
   renderInterestBody();
 }
@@ -1323,7 +1329,7 @@ function renderInterestBody() {
 }
 document.getElementById("interest").addEventListener("click", e => {
   if (e.target.closest("[data-ifset]")) { const p = document.getElementById("i-fields"), b = e.target.closest("[data-ifset]"); p.hidden = !p.hidden; b.setAttribute("aria-expanded", !p.hidden); return; }
-  const fb = e.target.closest("[data-ifield]"); if (fb) { const k = fb.dataset.ifield; ifields.has(k) ? ifields.delete(k) : ifields.add(k); store.set("i-fields", JSON.stringify([...ifields])); fb.setAttribute("aria-pressed", ifields.has(k)); return renderInterestBody(); }
+  const fb = e.target.closest("[data-ifield]"); if (fb) { const k = fb.dataset.ifield; ifields.has(k) ? ifields.delete(k) : ifields.add(k); store.set(fieldKey(), JSON.stringify([...ifields])); fb.setAttribute("aria-pressed", ifields.has(k)); return renderInterestBody(); }
   const v = e.target.closest("[data-iview]"); if (v) { istate.view = v.dataset.iview; store.set("i-view", istate.view); renderInterest(); }
 });
 document.getElementById("interest").addEventListener("change", e => {
