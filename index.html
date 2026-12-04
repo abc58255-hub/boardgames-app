@@ -182,6 +182,14 @@ ol.timeline time { font-family: var(--f-data); font-size: .8rem; color: var(--mu
 .tabs a[aria-current="page"] { background: var(--ink); color: var(--paper); }
 .tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .nowrap, td.num { white-space: nowrap; }
+.stiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.stile { display: grid; gap: 2px; background: var(--paper); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+.stile .k { font-size: .7rem; color: var(--muted); }
+.stile b { font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.sbars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; height: 72px; align-items: end; margin: 10px 0 6px; }
+.sbar { display: grid; grid-template-rows: 1fr auto; height: 100%; text-align: center; }
+.sbar i { align-self: end; display: block; background: var(--accent); border-radius: 3px 3px 0 0; min-height: 2px; }
+.sbar span { font-size: .6rem; color: var(--muted); }
 .orows { display: grid; gap: 10px; }
 .orow { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .orow-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; }
@@ -602,7 +610,44 @@ function reasonCol(title, cls, mark, list) {
     : `<p class="none">없음</p>`}</div>`;
 }
 
+// ---- 플레이 통계 (BG Stats처럼 작은 칸 3개씩 + 최근 12개월 막대) ----
+function playStats(name) {
+  const ps = PLAYS.filter(p => p.game === name).sort((a, b) => a.date.localeCompare(b.date));
+  const mins = ps.map(p => p.minutes).filter(Boolean);
+  const mine = ps.map(p => p.players?.find(x => x.name === "나")?.score).filter(x => typeof x === "number");
+  const scored = ps.filter(p => !p.result && (p.players || []).filter(x => typeof x.score === "number").length >= 2);
+  const coop = ps.filter(p => p.result);
+  const rated = ps.map(p => p.rating).filter(Boolean);
+  const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+  const last = ps.at(-1)?.date;
+  const months = Array.from({ length: 12 }, (_, i) => { const d = new Date(TODAY.slice(0, 7) + "-01"); d.setMonth(d.getMonth() - 11 + i); return d.toLocaleDateString("sv-SE").slice(0, 7); });
+  return {
+    n: ps.length,
+    tiles: [
+      ["플레이", ps.length ? `${ps.length}회` : "0회"],
+      ["총 시간", mins.length ? `${Math.floor(mins.reduce((a, b) => a + b, 0) / 60)}시간 ${mins.reduce((a, b) => a + b, 0) % 60}분` : "—"],
+      ["평균 시간", mins.length ? `${Math.round(avg(mins))}분` : "—"],
+      [coop.length >= scored.length && coop.length ? "협력 성공률" : "승률", coop.length >= scored.length && coop.length ? `${Math.round(coop.filter(p => p.result === "성공").length / coop.length * 100)}%` : scored.length ? `${Math.round(scored.filter(p => winners(p).has("나")).length / scored.length * 100)}%` : "—"],
+      ["최고 점수", mine.length ? `${Math.max(...mine)}점` : "—"],
+      ["평균 점수", mine.length ? `${Math.round(avg(mine) * 10) / 10}점` : "—"],
+      ["첫 플레이", ps[0]?.date ?? "—"],
+      ["마지막 플레이", last ? (days(last) === 0 ? "오늘" : `${-days(last)}일 전`) : "—"],
+      ["평균 별점", rated.length ? `★ ${Math.round(avg(rated) * 10) / 10}` : "—"]
+    ],
+    months: months.map(m => [m, ps.filter(p => p.date.startsWith(m)).length])
+  };
+}
+function statsSection(g) {
+  const st = playStats(g.name_ko), top = Math.max(1, ...st.months.map(([, c]) => c));
+  return `<section>
+    <h3>플레이 통계 <span class="small">${st.n ? `총 ${st.n}회` : "아직 기록 없음"}</span></h3>
+    <div class="stiles">${st.tiles.map(([k, v]) => `<div class="stile"><span class="k">${k}</span><b>${esc(v)}</b></div>`).join("")}</div>
+    <div class="sbars" role="img" aria-label="최근 12개월 플레이 횟수">${st.months.map(([m, c]) => `<div class="sbar" title="${m}: ${c}회"><i style="height:${c / top * 100}%"></i><span>${Number(m.slice(5))}</span></div>`).join("")}</div>
+    <button class="chip" data-pnew="${esc(g.name_ko)}">+ 플레이 기록하기</button>
+  </section>`;
+}
 function detail(g) {
+  const own = g.decision === "보유";
   const b = g.basic, s = g.solo, orders = g.orders || [];
   const paid = sumPaid(orders), unknown = orders.filter(o => o.paid_krw == null).length;
   const totalMin = g.plays.reduce((a, x) => a + (x.minutes || 0), 0);
@@ -619,7 +664,7 @@ function detail(g) {
     <div class="title-row"><h2>${esc(g.name_ko)}</h2><button class="chip refresh" data-refresh="${g.id}">정보 업데이트</button></div>
     <span class="en">${esc(g.name_en)}${b.year ? ` · ${b.year}` : ""}</span>
     <p class="facts">${facts.map(esc).join(" · ")}</p>
-    <p class="price-line">${focusPrice(g).label} <strong>${priceValue(g)}</strong>${OWNED.includes(g.decision) ? "" : (() => { const e = g.editions.find(e => e.price_krw === shownPrice(g) && e.price_krw != null); return e ? ` <span class="small">${esc(e.name)}${e.checked ? ` · ${e.checked} 확인` : ""}</span>` : ""; })()}</p>
+    ${own ? "" : `<p class="price-line">${focusPrice(g).label} <strong>${priceValue(g)}</strong>${OWNED.includes(g.decision) ? "" : (() => { const e = g.editions.find(e => e.price_krw === shownPrice(g) && e.price_krw != null); return e ? ` <span class="small">${esc(e.name)}${e.checked ? ` · ${e.checked} 확인` : ""}</span>` : ""; })()}</p>`}
     ${b.mechanics.length ? `<div class="tags">${b.mechanics.map(m => `<span class="tag">${esc(m)}</span>`).join("")}</div>` : ""}
     ${ownedLine(g) ? `<p class="small owned-line">${esc(ownedLine(g))}</p>` : ""}
     <div class="meta">${pill(g.decision)}${g.suggestion ? `<span>Claude 제안: ${esc(g.suggestion)}</span>` : ""}<span>업데이트 ${g.updated}</span></div>
@@ -628,7 +673,9 @@ function detail(g) {
 
   ${OWNED.includes(g.decision) ? expSection(g) : ""}
 
-  ${g.fundings.length ? `<section><h3>펀딩</h3>${g.fundings.map(fundBlock).join("")}</section>` : ""}
+  ${own || PLAYS.some(p => p.game === g.name_ko) ? statsSection(g) : ""}
+
+  ${!own && g.fundings.length ? `<section><h3>펀딩</h3>${g.fundings.map(fundBlock).join("")}</section>` : ""}
 
   ${g.analysis ? analysisHtml(g.analysis) : `<section>
     <h3>추천 · 비추</h3>
@@ -648,7 +695,7 @@ function detail(g) {
     </div>
   </section>
 
-  <section>
+  ${own ? "" : `<section>
     <h3>본판 · 한국 정발판</h3>
     ${!g.editions.length ? `<p class="none">한국 정발판이 없습니다.</p>` : `<div class="tablebox"><table>
       <thead><tr><th>판본</th><th>판단</th><th>가격</th><th>구매처</th><th>상태</th><th>확인일</th></tr></thead>
@@ -658,7 +705,7 @@ function detail(g) {
         <td class="num">${won(e.price_krw)}</td><td>${esc(e.where ?? "—")}</td><td>${esc(e.availability ?? "—")}</td><td class="num">${e.checked ?? "—"}</td>
       </tr>`).join("")}</tbody>
     </table></div>`}
-  </section>
+  </section>`}
 
   ${OWNED.includes(g.decision) ? "" : expSection(g)}
 
@@ -1150,7 +1197,7 @@ function renderCollageEditor() {
     </div>`).join("")}</div>${pform.photos.length > 1 ? `<p class="small">배치를 고르고 ‹ › 로 순서를 바꿔요. 보이는 그대로 저장돼요.</p>` : ""}` : "";
   hydratePhotos(el);
 }
-function openPlayForm(id) {
+function openPlayForm(id, presetGame) {
   const p = id ? PLAYS.find(x => x.id === id) : null;
   pform = {
     editId: p?.id ?? null,
@@ -1167,7 +1214,7 @@ function openPlayForm(id) {
   document.getElementById("playform").reset();
   document.getElementById("pform-title").textContent = p ? "플레이 기록 수정" : "플레이 기록";
   document.getElementById("pf-date").value = p?.date ?? TODAY;
-  document.getElementById("pf-game").value = p?.game ?? "";
+  document.getElementById("pf-game").value = p?.game ?? presetGame ?? "";
   document.getElementById("pf-min").value = p?.minutes ?? "";
   document.getElementById("pf-minq").innerHTML = [30, 60, 90, 120].map(n => `<button type="button" class="chip fchip" data-pmin="${n}">${n}분</button>`).join("");
   document.getElementById("pf-oneline").value = p?.oneline ?? "";
@@ -1260,7 +1307,7 @@ async function deletePlay(id) {
 }
 
 document.getElementById("plays").addEventListener("click", e => {
-  if (e.target.closest("[data-pnew]")) return openPlayForm();
+  const pn = e.target.closest("[data-pnew]"); if (pn) { if (drawerOpen) closeDrawer(); return openPlayForm(null, pn.dataset.pnew); }
   const ed = e.target.closest("[data-pedit]"); if (ed) return openPlayForm(ed.dataset.pedit);
   const v = e.target.closest("[data-pview]"); if (v) { pstate.view = v.dataset.pview; store.set("p-view", pstate.view); return renderPlays(); }
   const mo = e.target.closest("[data-pmonth]");
