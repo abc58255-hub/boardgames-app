@@ -205,6 +205,10 @@ ol.timeline time { font-family: var(--f-data); font-size: .8rem; color: var(--mu
 .cmain { display: grid; flex: 1; min-width: 0; }
 .cname { font-weight: 700; overflow-wrap: anywhere; }
 .cb { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+/* 격자: 상자 이미지만 3열로 꽉 채움 */
+.tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 3px; background: #111; padding: 3px; border-radius: 8px; }
+.ctile { padding: 0; border: 0; background: #222; cursor: pointer; aspect-ratio: 1; overflow: hidden; }
+.ctile .timg { width: 100%; height: 100%; object-fit: cover; display: grid; place-items: center; color: #ddd; font-size: 1.6rem; }
 .cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 10px; align-items: start; }
 .ccard { display: flex; flex-direction: column; background: none; border: 0; }
 .cimgwrap { position: relative; display: block; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: color-mix(in srgb, var(--line) 60%, var(--paper)); }
@@ -889,7 +893,7 @@ function renderInterest() {
   document.getElementById("interest").innerHTML = `
     <div class="ctools">
       <input id="i-q" type="search" placeholder="관심 게임 검색" value="${esc(istate.q)}" aria-label="관심 게임 검색">
-      <div class="seg" role="group" aria-label="보기 방식">${[["list", "리스트"], ["card", "카드"]].map(([v, t]) => `<button class="chip" data-iview="${v}" aria-pressed="${istate.view === v}">${t}</button>`).join("")}</div>
+      <div class="seg" role="group" aria-label="보기 방식">${[["list", "리스트"], ["card", "카드"], ["tile", "격자"]].map(([v, t]) => `<button class="chip" data-iview="${v}" aria-pressed="${istate.view === v}">${t}</button>`).join("")}</div>
       <select id="i-sort" aria-label="정렬">${[["deadline", "마감 임박순"], ["updated", "최근 업데이트순"], ["price", "가격 낮은순"], ["name", "이름순"]].map(([v, t]) => `<option value="${v}"${istate.sort === v ? " selected" : ""}>${t}</option>`).join("")}</select>
     </div>
     <div id="i-body" class="stages"></div>`;
@@ -899,13 +903,15 @@ function renderInterestBody() {
   const nz = t => (t ?? "").toLowerCase().replace(/\s+/g, "");
   const q = nz(istate.q);
   const items = GAMES.filter(g => !q || nz(g.name_ko).includes(q) || nz(g.name_en).includes(q) || g.expansions.some(x => nz(x.name).includes(q))).sort(ISORT[istate.sort] || ISORT.deadline);
-  const row = g => istate.view === "card"
+  const row = g => istate.view === "tile"
+    ? `<button class="ctile" data-open="${g.id}" aria-label="${esc(g.name_ko)}" title="${esc(g.name_ko)}">${thumb(g, "timg")}</button>`
+    : istate.view === "card"
     ? `<button class="ccard" data-open="${g.id}"><span class="cimgwrap">${thumb(g, "cimg")}${ddayPill(g, "cstat")}</span><span class="cname">${esc(g.name_ko)}</span><span class="small cline">${esc(statusLine(g))}</span><span class="cb">${pill(g.decision)}</span></button>`
     : `<button class="crow" data-open="${g.id}">${thumb(g, "cthumb")}<span class="cmain"><span class="cname">${esc(g.name_ko)}</span><span class="small">${esc(statusLine(g))}</span>${g.decision === "미분류" && g.suggestion ? `<span class="small">Claude 제안: ${esc(g.suggestion)}</span>` : ""}</span><span class="cb">${ddayPill(g)}${pill(g.decision)}</span></button>`;
   const html = STAGES.map(([key, title, desc, folded]) => {
     const list = items.filter(g => stageOf(g) === key);
     if (!list.length) return "";
-    const inner = `<div class="${istate.view === "card" ? "cgrid" : "clist"}">${list.map(row).join("")}</div>`;
+    const inner = `<div class="${{ card: "cgrid", tile: "tgrid" }[istate.view] ?? "clist"}">${list.map(row).join("")}</div>`;
     const head = `<span class="stage-t">${title}</span><span class="small">${list.length}개 · ${desc}</span>`;
     return folded
       ? `<details class="stage stage-${key}"><summary class="stage-h">${head}</summary>${inner}</details>`
