@@ -182,6 +182,12 @@ ol.timeline time { font-family: var(--f-data); font-size: .8rem; color: var(--mu
 .tabs a[aria-current="page"] { background: var(--ink); color: var(--paper); }
 .tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .nowrap, td.num { white-space: nowrap; }
+.orows { display: grid; gap: 10px; }
+.orow { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.orow-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; }
+.orow-f { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-top: 4px; }
+.orow-f label { display: grid; gap: 2px; }
+.orow-f .oin[type="number"] { width: 8em; }
 .bill { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 8px; }
 .bill summary { display: flex; justify-content: space-between; gap: 8px; cursor: pointer; font-weight: 600; }
 .billlist { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
@@ -665,28 +671,23 @@ function detail(g) {
   ${orders.length || g.plays.length ? `<section>
     <h3>내 구매 · 플레이 기록</h3>
     <div class="own">
-      ${orders.length ? `<div class="tablebox"><table>
-        <thead><tr><th>결제일</th><th>구분</th><th>패키지</th><th>금액</th><th>할부</th><th>배송</th><th></th></tr></thead>
-        <tbody>${orders.map((o, i) => `<tr>
-          <td><input class="oin" type="date" value="${esc(o.date ?? "")}" data-of="date" aria-label="결제일"></td>
-          <td>${esc(o.type ?? "—")}</td>
-          <td>${esc(o.package ?? "—")}${o.includes?.length ? `<div class="small">${esc(o.includes.join(", "))}</div>` : ""}${o.where ? `<div class="small">${esc(o.where)}</div>` : ""}</td>
-          <td><input class="oin num" type="number" inputmode="numeric" min="0" step="100" value="${o.paid_krw ?? ""}" placeholder="금액" data-of="paid_krw" aria-label="금액(원)"></td>
-          <td><select class="oin" data-of="installment" aria-label="할부">${[[1, "일시불"], ...[2, 3, 4, 5, 6, 10, 12].map(n => [n, n + "개월"]), [0, "카드 아님"]].map(([v, t]) => `<option value="${v}"${(o.installment ?? 1) === v ? " selected" : ""}>${t}</option>`).join("")}</select></td>
-          <td>${o.received ? "받음" : `대기${o.delivery ? ` · ${esc(o.delivery)} 예정` : ""}`}</td>
-          <td><button class="chip osave" data-osave="${i}">저장</button></td>
-        </tr>`).join("")}</tbody>
-      </table></div>` : ""}
+      ${orders.length ? `<div class="orows">${orders.map((o, i) => `<div class="orow">
+        <div class="orow-h"><b>${esc(o.package ?? "—")}</b><span class="small nowrap">${esc(o.type ?? "")} · ${o.received ? "받음" : `대기${o.delivery ? ` · ${esc(o.delivery)} 예정` : ""}`}</span></div>
+        ${o.includes?.length || o.where ? `<div class="small">${esc([o.where, o.includes?.join(", ")].filter(Boolean).join(" · "))}</div>` : ""}
+        <div class="orow-f">
+          <label class="small">결제일 <input class="oin" type="date" value="${esc(o.date ?? "")}" data-of="date"></label>
+          <label class="small">금액 <input class="oin num" type="number" inputmode="numeric" min="0" step="100" value="${o.paid_krw ?? ""}" placeholder="원" data-of="paid_krw"></label>
+          <label class="small">할부 <select class="oin" data-of="installment">${[[1, "일시불"], ...[2, 3, 4, 5, 6, 10, 12].map(n => [n, n + "개월"]), [0, "카드 아님"]].map(([v, t]) => `<option value="${v}"${(o.installment ?? 1) === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+          <button class="chip osave" data-osave="${i}">저장</button>
+        </div>
+      </div>`).join("")}</div>` : ""}
       <dl class="grid">
         <div><dt>총 지출</dt><dd class="price">${won(paid)}${unknown ? ` <span class="small">+ 금액 미확인 ${unknown}건</span>` : ""}</dd></div>
         <div><dt>내 평점</dt><dd>${g.my_rating ?? "—"} / 10</dd></div>
         <div><dt>플레이</dt><dd>${g.plays.length}회 · 총 ${totalMin}분</dd></div>
         <div><dt>1회당 비용</dt><dd class="price">${g.plays.length && paid ? won(Math.round(paid / g.plays.length)) : "—"}</dd></div>
       </dl>
-      ${g.plays.length ? `<div class="tablebox"><table>
-        <thead><tr><th>날짜</th><th>시간</th><th>결과</th><th>점수</th><th>메모</th></tr></thead>
-        <tbody>${g.plays.map(x => `<tr><td class="num">${x.date}</td><td class="num">${x.minutes ?? "—"}분</td><td>${esc(x.result ?? "—")}</td><td class="num">${x.score ?? "—"}</td><td>${esc(x.memo ?? "")}</td></tr>`).join("")}</tbody>
-      </table></div>` : ""}
+      ${g.plays.length ? `<ul class="billlist">${g.plays.map(x => `<li><span>${x.date} · ${x.minutes ?? "—"}분${x.result ? ` · ${esc(x.result)}` : ""}${x.score != null ? ` · ${x.score}점` : ""}</span>${x.memo ? `<span class="small">${esc(x.memo)}</span>` : ""}</li>`).join("")}</ul>` : ""}
     </div>
   </section>` : ""}
 
@@ -839,7 +840,7 @@ document.addEventListener("click", e => {
   }
   const os = e.target.closest("[data-osave]");
   if (os) {
-    const tr = os.closest("tr");
+    const tr = os.closest(".orow");
     const date = tr.querySelector('[data-of="date"]').value;
     const raw = tr.querySelector('[data-of="paid_krw"]').value.trim();
     const paid = raw === "" ? null : Math.round(Number(raw));
@@ -1403,13 +1404,15 @@ function renderMoney() {
   for (const o of orders) (byMonth[o.date ? o.date.slice(0, 7) : "날짜 미상"] ??= []).push(o);
   const monthLabel = k => /^\d{4}-\d{2}$/.test(k) ? `${k.slice(0, 4)}년 ${Number(k.slice(5))}월` : k;
   const thisYear = orders.filter(o => o.date?.startsWith(TODAY.slice(0, 4)));
-  const upcoming = Object.entries(cardBills(orders)).filter(([d]) => d >= TODAY).sort(([a], [b]) => a.localeCompare(b));
-  const nextBill = upcoming[0];
+  const bills = cardBills(orders), cur = billDate(TODAY), nxt = addMonths(cur, 1);
+  const mon = d => Number(d.slice(5, 7)), prevMon = d => (mon(d) + 10) % 12 + 1;
+  const bills2 = [[cur, `${prevMon(cur)}월분 · ${mon(cur)}/${CARD_DAY} 확정`, bills[cur] || []], [nxt, `${prevMon(nxt)}월분 · ${mon(nxt)}/${CARD_DAY} 확정 예정`, bills[nxt] || []]];
+  const laterSum = Object.entries(bills).filter(([d]) => d > nxt).reduce((a, [, l]) => a + l.reduce((b, x) => b + x.amt, 0), 0);
 
   document.getElementById("money").innerHTML = `
   <section>
     <div class="scores">
-      <div class="score"><span class="k">다음 카드값</span><span class="v">${won(nextBill ? nextBill[1].reduce((a, x) => a + x.amt, 0) : 0)}</span><span class="small">${nextBill ? `${Number(nextBill[0].slice(5, 7))}월 ${CARD_DAY}일 확정 · ${nextBill[1].length}건` : "예정 없음"}</span></div>
+      ${bills2.map(([d, label, list]) => `<div class="score"><span class="k">${label}</span><span class="v">${won(list.reduce((a, x) => a + x.amt, 0))}</span><span class="small">${list.length}건</span></div>`).join("")}
       <div class="score"><span class="k">올해 지출</span><span class="v">${won(sumPaid(thisYear))}</span><span class="small">${TODAY.slice(0, 4)}년 ${thisYear.length}건</span></div>
       <div class="score"><span class="k">총 지출</span><span class="v">${won(sumPaid(orders))}</span><span class="small">주문 ${orders.length}건${orders.some(o => o.paid_krw == null) ? ` · 금액 미확인 ${orders.filter(o => o.paid_krw == null).length}건` : ""}</span></div>
       <div class="score"><span class="k">배송 기다리는 중</span><span class="v">${won(sumPaid(waiting))}</span><span class="small">${waiting.length}건</span></div>
@@ -1419,10 +1422,11 @@ function renderMoney() {
 
   <section>
     <h3>카드값 <span class="small">매달 ${CARD_DAY}일 확정 · 할부는 나눠서 계산</span></h3>
-    ${upcoming.length ? upcoming.map(([d, list], idx) => `<details class="bill"${idx === 0 ? " open" : ""}>
-      <summary><span>${Number(d.slice(5, 7))}월 ${CARD_DAY}일 확정${idx === 0 ? ` · D-${days(d)}` : ""}</span><b class="nowrap">${won(list.reduce((a, x) => a + x.amt, 0))}</b></summary>
-      <ul class="billlist">${list.map(x => `<li><a href="#" data-goto="${x.o.game.id}">${esc(x.o.game.name_ko)}</a><span class="small">${x.o.date} 결제 · ${x.n > 1 ? `${x.n}개월 할부 ${x.k}/${x.n}` : "일시불"}</span><b class="nowrap">${won(x.amt)}</b></li>`).join("")}</ul>
-    </details>`).join("") : `<p class="none">앞으로 나올 카드값이 없어요.</p>`}
+    ${bills2.map(([d, label, list], idx) => `<details class="bill" open>
+      <summary><span>${label}</span><b class="nowrap">${won(list.reduce((a, x) => a + x.amt, 0))}</b></summary>
+      ${list.length ? `<ul class="billlist">${list.map(x => `<li><a href="#" data-goto="${x.o.game.id}">${esc(x.o.game.name_ko)}</a><span class="small">${x.o.date} 결제 · ${x.n > 1 ? `${x.n}개월 할부 ${x.k}/${x.n}` : "일시불"}</span><b class="nowrap">${won(x.amt)}</b></li>`).join("")}</ul>` : `<p class="small">보드게임 결제 없음</p>`}
+    </details>`).join("")}
+    ${laterSum ? `<p class="small">그 뒤에 남은 할부: ${won(laterSum)}</p>` : ""}
     <p class="small">할부·카드 여부는 게임 상세의 구매 기록에서 바꿀 수 있어요. 기본은 일시불이에요.</p>
   </section>
 
