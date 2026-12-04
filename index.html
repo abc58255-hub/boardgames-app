@@ -439,6 +439,23 @@ ul.reasons.detailed { gap: 10px; }
 .photodrop { padding: 30px 12px !important; }
 .pdicon { font-size: 1.6rem; line-height: 1; }
 @media (hover: hover) { .pdtip::after { content: " · 끌어다 놓아도 돼요"; } }
+.tmr { display: flex; align-items: center; gap: 6px; }
+.tmrv { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; flex: 1; }
+.tbtn { font: inherit; font-size: .8rem; font-weight: 600; padding: 5px 12px; border-radius: 999px; border: 0; background: var(--accent); color: #fff; cursor: pointer; }
+.tbtn.ghost { background: var(--card); color: var(--muted); border: 1px solid var(--line); padding: 5px 9px; }
+.tbar { border-color: var(--accent); color: var(--accent); }
+.pscorebox { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.prank { font: inherit; font-size: .75rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; border: 1px dashed var(--line); background: none; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.prank.auto { border: 0; background: var(--card); color: var(--ink); cursor: default; }
+.pfplayers .pfrow { grid-template-columns: 1fr 4.5em 1.6em !important; }
+.pfplayers .pfrow.ranked { grid-template-columns: 3.2em 1fr 4.5em 1.6em !important; }
+.pfbest { white-space: nowrap; }
+.pfname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pfres { display: grid; gap: 8px; }
+.pfres:empty { display: none; }
+.pfres .kind { justify-self: start; }
+.pfcoop button.win[aria-pressed="true"] { background: var(--accent); }
+.pfcoop button.lose[aria-pressed="true"] { background: var(--muted); border-color: var(--muted); }
 .pfcol { display: grid; gap: 14px; align-content: start; min-width: 0; }
 #pform .drawer-panel > *, .pf2 > * { min-width: 0; }
 .pf2 { grid-template-columns: minmax(0, 1fr); }
@@ -496,6 +513,23 @@ ul.reasons.detailed { gap: 10px; }
 .filebtn { display: inline-flex !important; width: fit-content; padding: 6px 14px; border: 1px dashed var(--accent); border-radius: 999px; color: var(--accent); cursor: pointer; font-size: .9rem; }
 .filebtn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .savebtn { justify-self: stretch; padding: 10px; font-size: 1rem; }
+.phead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.pgame { font-size: 1.02rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pdate { font-size: .78rem; color: var(--muted); white-space: nowrap; flex: none; }
+.ptags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 1.2em; }
+.ptags:empty { display: none; }
+.pmy { font-weight: 700; font-variant-numeric: tabular-nums; }
+.pmeta { margin: 0; font-size: .8rem; color: var(--muted); }
+.pmeta .dot { margin: 0 6px; }
+.pwith { margin: 0; font-size: .85rem; }
+.pboard { list-style: none; margin: 4px 0 0; padding: 4px 10px; border-radius: 10px; background: var(--paper); display: grid; }
+.pboard li { display: grid; grid-template-columns: 1.6em 1fr auto; gap: 8px; align-items: baseline; padding: 3px 0; font-size: .88rem; }
+.pboard li + li { border-top: 1px solid var(--line); }
+.pboard .pr { font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pboard .psc { font-weight: 700; font-variant-numeric: tabular-nums; }
+.pboard li.win .pr, .pboard li.win .pn { color: var(--accent); font-weight: 700; }
+.pcard .oneline { font-size: .95rem; padding-left: 10px; border-left: 3px solid var(--accent); margin: 4px 0 0; }
+.pinfo { gap: 6px !important; }
 .pbadges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .oneline { margin: 2px 0 0; font-weight: 500; }
 .pmore summary { cursor: pointer; font-size: .85rem; color: var(--accent); }
@@ -568,31 +602,28 @@ tr.group th { background: var(--paper); color: var(--ink); font-size: .85rem; fo
           <div class="mf">
             <span class="ml">날짜</span>
             <input id="pf-date" class="mi" type="date" aria-label="날짜">
-            <div class="mchips"><button type="button" class="mchip" data-pday="0">오늘</button><button type="button" class="mchip" data-pday="-1">어제</button></div>
           </div>
           <div class="mf">
-            <span class="ml">플레이 시간</span>
-            <div class="stepper">
-              <button type="button" data-pmin="-10" aria-label="10분 줄이기">−</button>
-              <label class="stepval"><input id="pf-min" type="number" min="0" step="5" inputmode="numeric" placeholder="0" aria-label="플레이 시간(분)"><span>분</span></label>
-              <button type="button" data-pmin="10" aria-label="10분 늘리기">+</button>
-            </div>
+            <span class="ml">타이머</span>
+            <div class="tmr"><span id="pf-tmr" class="tmrv tlive">0:00</span><button type="button" class="tbtn" data-ptimer="toggle" id="pf-tgo">시작</button><button type="button" class="tbtn ghost" data-ptimer="reset" aria-label="타이머 초기화">↺</button></div>
+            <span id="pf-tmrnote" class="small"></span>
           </div>
           <div class="mf mf-wide">
             <span class="ml">장소</span>
             <input id="pf-place" class="mi" placeholder="어디서 했나요?" autocomplete="off" aria-label="장소">
             <div id="pf-placeq" class="mchips"></div>
           </div>
-          <label class="mf mf-wide mf-switch"><span class="ml">이 게임 첫 플레이</span><input id="pf-first" type="checkbox" role="switch"><span class="sw" aria-hidden="true"></span></label>
           <div id="pf-expsec" class="mf mf-wide" hidden><span class="ml">사용한 확장</span><div id="pf-exps" class="mchips"></div></div>
         </div>
 
         <section class="pfpeople">
-          <div class="pfph"><h3>함께한 사람</h3><div class="mseg" role="group" aria-label="결과 방식"><button type="button" data-pmode="score">점수</button><button type="button" data-pmode="coop">협력</button></div></div>
+          <div class="pfph"><h3>함께한 사람</h3><div class="mseg" role="group" aria-label="플레이 방식"><button type="button" data-pmode="compete">경쟁</button><button type="button" data-pmode="coop">협력</button><button type="button" data-pmode="solo">솔플</button></div></div>
           <div id="pf-players" class="pfplayers"></div>
-          <div class="addp"><input id="pf-newname" placeholder="이름" autocomplete="off" enterkeyhint="done" aria-label="함께한 사람 이름"><button type="button" class="mchip madd" data-paddp>추가</button></div>
-          <div id="pf-recent" class="mchips"></div>
-          <div id="pf-coop" class="pfcoop" hidden><button type="button" data-presult="성공">전원 승리</button><button type="button" data-presult="실패">모두 패배</button></div>
+          <div id="pf-addwrap" class="pfpeople">
+            <div class="addp"><input id="pf-newname" placeholder="이름" autocomplete="off" enterkeyhint="done" aria-label="함께한 사람 이름"><button type="button" class="mchip madd" data-paddp>추가</button></div>
+            <div id="pf-recent" class="mchips"></div>
+          </div>
+          <div id="pf-result" class="pfres"></div>
         </section>
         <div id="pf-gstats" class="pfstats"></div>
         </div>
@@ -767,7 +798,7 @@ function playStats(name) {
   const mins = ps.map(p => p.minutes).filter(Boolean);
   const mine = ps.map(p => p.players?.find(x => x.name === "나")?.score).filter(x => typeof x === "number");
   const scored = ps.filter(p => !p.result && (p.players || []).filter(x => typeof x.score === "number").length >= 2);
-  const coop = ps.filter(p => p.result);
+  const coop = ps.filter(p => modeOf(p) === "coop");
   const rated = ps.map(p => p.rating).filter(Boolean);
   const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
   const last = ps.at(-1)?.date;
@@ -1277,21 +1308,30 @@ const recentPlayers = () => {
   return [...new Set([...Object.entries(n).sort((a, b) => b[1] - a[1]).map(([k]) => k), ...remembered("p-people")])].slice(0, 20);
 };
 const stars = r => r ? `<span class="stars" aria-label="별점 ${r}점">${"★".repeat(r)}<span class="off">${"★".repeat(5 - r)}</span></span>` : "";
-const winners = p => { const sc = (p.players || []).filter(x => typeof x.score === "number"); if (sc.length < 2) return new Set(); const m = Math.max(...sc.map(x => x.score)); return new Set(sc.filter(x => x.score === m).map(x => x.name)); };
+const winners = p => { if ((p.players || []).some(x => x.rank)) return new Set(p.players.filter(x => x.rank === 1).map(x => x.name)); const sc = (p.players || []).filter(x => typeof x.score === "number"); if (sc.length < 2) return new Set(); const m = Math.max(...sc.map(x => x.score)); return new Set(sc.filter(x => x.score === m).map(x => x.name)); };
 const firstImg = p => { const ph = photosOf(p)[0]; return ph ? { gh: ph.path } : gameImage(p.game); };
 const imgTag = (src, attrs) => src?.gh ? `<img ${attrs} data-ghimg="${esc(src.gh)}" alt="">` : src && src.startsWith("https://") ? `<img ${attrs} src="${esc(src)}" alt="" loading="lazy">` : "";
 const collage = list => `<div class="collage">${list.map(ph => `<div class="cell w${ph.w} h${ph.h}"><img data-ghimg="${esc(ph.path)}" alt=""></div>`).join("")}</div>`;
 
+const DOW = "일월화수목금토";
+const shortDate = d => { const t = new Date(d + "T00:00:00"); return `${t.getMonth() + 1}월 ${t.getDate()}일 (${DOW[t.getDay()]})`; };
 function playCard(p) {
-  const w = winners(p), ph = photosOf(p);
+  const w = winners(p), ph = photosOf(p), m = modeOf(p), ps = p.players || [];
+  const good = ["성공", "승리"].includes(p.result);
+  const meta = [p.minutes && `⏱ ${p.minutes}분`, p.place && `📍 ${esc(p.place)}`].filter(Boolean).join("<span class=\"dot\">·</span>");
+  // 경쟁: 순위표, 협력·솔플: 이름만 한 줄
+  const ranked = m === "compete" && ps.length > 1 ? [...ps].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99) || (b.score ?? -1e9) - (a.score ?? -1e9)) : null;
+  const people = ranked ? `<ol class="pboard">${ranked.map(x => `<li class="${w.has(x.name) ? "win" : ""}"><span class="pr">${x.rank ?? "·"}</span><span class="pn">${esc(x.name)}</span><span class="psc">${typeof x.score === "number" ? x.score : ""}</span></li>`).join("")}</ol>`
+    : ps.length > 1 ? `<p class="pwith">함께: ${ps.filter(x => x.name !== "나").map(x => esc(x.name)).join(", ")}</p>` : "";
+  const myScore = m === "solo" && typeof ps[0]?.score === "number" ? `<span class="pmy">${ps[0].score}점</span>` : "";
   return `<article class="pcard${ph.length ? " has-photos" : ""}">
     ${ph.length ? collage(ph) : imgTag(gameImage(p.game), 'class="pphoto"') || `<span class="pphoto noimg">${esc((p.game || "?").slice(0, 1))}</span>`}
     <div class="pinfo">
-      <div class="prow"><strong>${esc(p.game)}</strong><span class="small">${esc(p.date)}${p.minutes ? ` · ${p.minutes}분` : ""}</span></div>
-      ${stars(p.rating)}
-      ${(p.players || []).length ? `<div class="small">${p.players.map(x => `${esc(x.name)}${typeof x.score === "number" ? ` ${x.score}점` : ""}${w.has(x.name) ? " (승)" : ""}`).join(" · ")}</div>` : ""}
-      ${p.result || p.first || p.place ? `<div class="pbadges">${p.result ? `<span class="pill ${p.result === "성공" ? "d-buy" : "d-no"}">협력 ${esc(p.result)}</span>` : ""}${p.first ? `<span class="pill d-done">첫 플레이</span>` : ""}${p.place ? `<span class="small">@ ${esc(p.place)}</span>` : ""}</div>` : ""}
-      ${p.expansions?.length ? `<div class="small">확장: ${p.expansions.map(esc).join(", ")}</div>` : ""}
+      <div class="phead"><strong class="pgame">${esc(p.game)}</strong><span class="pdate">${shortDate(p.date)}</span></div>
+      <div class="ptags">${p.rating ? stars(p.rating) : ""}${p.result ? `<span class="pill ${good ? "d-buy" : "d-no"}">${m === "solo" ? "솔플" : "협력"} ${esc(p.result)}</span>` : ""}${myScore}${isFirstPlay(p) ? `<span class="pill d-done">첫 플레이</span>` : ""}</div>
+      ${meta ? `<p class="pmeta">${meta}</p>` : ""}
+      ${people}
+      ${p.expansions?.length ? `<p class="pmeta">🧩 ${p.expansions.map(esc).join(", ")}</p>` : ""}
       ${p.oneline ? `<p class="oneline">${esc(p.oneline)}</p>` : ""}
       ${p.review ? `<details class="pmore"><summary>후기 보기</summary><p class="preview">${esc(p.review)}</p></details>` : ""}
       <div class="pacts"><button class="linkbtn" data-pedit="${esc(p.id)}">수정</button><button class="linkbtn pdel" data-pdel="${esc(p.id)}">${pstate.del === p.id ? "한 번 더 누르면 삭제돼요" : "삭제"}</button></div>
@@ -1304,11 +1344,12 @@ function renderPlays() {
   document.getElementById("plays").innerHTML = `
     <div class="ctools">
       <button class="chip primary" data-pnew>+ 플레이 기록하기</button>
+      <button id="p-timerbar" class="chip tbar" data-pnew hidden>⏱ <span class="tlive">0:00</span> 진행 중 · 기록하기</button>
       <div class="seg" role="group" aria-label="보기 방식">${[["list", "목록"], ["cal", "달력"]].map(([v, t]) => `<button class="chip" data-pview="${v}" aria-pressed="${pstate.view === v}">${t}</button>`).join("")}</div>
       <span class="small">총 ${PLAYS.length}회 · 이번 달 ${month}회</span>
     </div>
     <div id="p-body"></div>`;
-  renderPlaysBody();
+  renderPlaysBody(); renderTimer();
 }
 function renderPlaysBody() {
   const sorted = [...PLAYS].sort((a, b) => (b.date + (b.created ?? "")).localeCompare(a.date + (a.created ?? "")));
@@ -1356,16 +1397,37 @@ const places = () => [...new Set([...remembered("p-places"), ...PLAYS.map(p => p
 const renderDays = () => { const v = document.getElementById("pf-date").value; document.querySelectorAll("[data-pday]").forEach(b => { const t = new Date(TODAY + "T00:00:00"); t.setDate(t.getDate() + Number(b.dataset.pday)); b.setAttribute("aria-pressed", t.toLocaleDateString("sv-SE") === v); }); };
 const renderPlaces = () => { const cur = document.getElementById("pf-place").value.trim(); document.getElementById("pf-placeq").innerHTML = places().map(n => `<button type="button" class="chip fchip" data-pplace="${esc(n)}" aria-pressed="${n === cur}">${esc(n)}</button>`).join(""); };
 
+// ---- 플레이 방식: 경쟁(순위) · 협력(성공/실패) · 솔플(승리/패배 또는 성공/실패) ----
+const modeOf = p => p.mode ?? (p.result ? "coop" : (p.players || []).length <= 1 ? "solo" : "compete");
+const SOLO_KIND = { win: ["승리", "패배"], pass: ["성공", "실패"] };
+const soloKindOf = (game, result) => ["성공", "실패"].includes(result) ? "pass" : ["승리", "패배"].includes(result) ? "win" : (() => { try { return JSON.parse(store.get("p-solokind", "{}"))[game] ?? "win"; } catch { return "win"; } })();
+// 점수가 모두 있으면 점수로 순위(같은 점수는 같은 순위), 아니면 직접 고른 순위
+const numScore = p => p.score === "" || p.score == null || isNaN(Number(p.score)) ? null : Number(p.score);
+const autoRanks = ps => ps.length >= 2 && ps.every(p => numScore(p) != null) ? ps.map(p => 1 + ps.filter(q => numScore(q) > numScore(p)).length) : null;
+const isFirstPlay = p => !PLAYS.some(q => q.game === p.game && q.id !== p.id && (q.date + (q.created ?? "")) < (p.date + (p.created ?? "")));
+// ---- 타이머: 시작 시각을 기기에 저장해서 화면을 닫아도 계속 간다 ----
+const tGet = () => { try { return JSON.parse(store.get("p-timer", "null")) ?? { start: null, acc: 0 }; } catch { return { start: null, acc: 0 }; } };
+const tSet = t => store.set("p-timer", JSON.stringify(t));
+const tElapsed = (t = tGet()) => t.acc + (t.start ? Date.now() - t.start : 0);
+const tFmt = ms => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = s % 60; return h ? `${h}:${String(m).padStart(2, "0")}:${String(ss).padStart(2, "0")}` : `${m}:${String(ss).padStart(2, "0")}`; };
+function renderTimer() {
+  const t = tGet(), go = document.getElementById("pf-tgo");
+  document.querySelectorAll(".tlive").forEach(el => { el.textContent = tFmt(tElapsed(t)); });
+  if (go) go.textContent = t.start ? "일시정지" : tElapsed(t) ? "계속" : "시작";
+  const bar = document.getElementById("p-timerbar"); if (bar) bar.hidden = !(t.start || t.acc);
+}
+setInterval(() => { if (tGet().start) renderTimer(); }, 1000);
 function renderPlayerRows() {
-  const coop = pform.mode === "coop";
-  const game = document.getElementById("pf-game").value.trim();
+  const m = pform.mode, game = document.getElementById("pf-game").value.trim(), ar = m === "compete" ? autoRanks(pform.players) : null;
   const best = n => { const sc = PLAYS.filter(x => x.game === game).map(x => x.players?.find(y => y.name === n)?.score).filter(v => typeof v === "number"); return sc.length ? Math.max(...sc) : null; };
-  document.getElementById("pf-players").innerHTML = pform.players.map((p, i) => `<div class="pfrow">
+  document.getElementById("pf-players").innerHTML = pform.players.map((p, i) => `<div class="pfrow${m === "compete" ? " ranked" : ""}">
+    ${m === "compete" ? (ar ? `<span class="prank auto">${ar[i]}위</span>` : `<button type="button" class="prank" data-prank="${i}" aria-label="${esc(p.name)} 순위">${p.rank ? p.rank + "위" : "순위"}</button>`) : ""}
     <span class="pfwho"><span class="pfav" aria-hidden="true">${esc(p.name.slice(0, 1))}</span><span><span class="pfname">${esc(p.name)}</span>${best(p.name) != null ? `<span class="pfbest">최고 ${best(p.name)}점</span>` : ""}</span></span>
-    ${coop ? "<span></span>" : `<input class="pscore" type="number" inputmode="decimal" placeholder="—" value="${esc(p.score)}" data-pscore="${i}" aria-label="${esc(p.name)} 점수">`}
+    ${m === "coop" ? "<span></span>" : `<span class="pscorebox"><input class="pscore" type="number" inputmode="decimal" placeholder="점수" value="${esc(p.score)}" data-pscore="${i}" aria-label="${esc(p.name)} 점수"></span>`}
     ${p.name === "나" ? "<span></span>" : `<button type="button" class="pfx" data-prem="${i}" aria-label="${esc(p.name)} 빼기">×</button>`}
   </div>`).join("");
   const have = new Set(pform.players.map(p => p.name));
+  document.getElementById("pf-addwrap").hidden = m === "solo";
   document.getElementById("pf-recent").innerHTML = recentPlayers().filter(n => !have.has(n)).map(n => `<button type="button" class="chip fchip" data-padd="${esc(n)}">+ ${esc(n)}</button>`).join("");
 }
 function renderStars() {
@@ -1373,8 +1435,8 @@ function renderStars() {
 }
 function renderMode() {
   document.querySelectorAll("[data-pmode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.pmode === pform.mode));
-  document.getElementById("pf-coop").hidden = pform.mode !== "coop";
-  document.querySelectorAll("[data-presult]").forEach(b => b.setAttribute("aria-pressed", b.dataset.presult === pform.result));
+  const opts = pform.mode === "coop" ? ["성공", "실패"] : pform.mode === "solo" ? SOLO_KIND[pform.soloKind] : null;
+  document.getElementById("pf-result").innerHTML = opts ? `${pform.mode === "solo" ? `<div class="mseg kind" role="group" aria-label="결과 종류"><button type="button" data-pkind="win" aria-pressed="${pform.soloKind === "win"}">승리 / 패배</button><button type="button" data-pkind="pass" aria-pressed="${pform.soloKind === "pass"}">성공 / 실패</button></div>` : ""}<div class="pfcoop">${opts.map((r, k) => `<button type="button" class="${k ? "lose" : "win"}" data-presult="${r}" aria-pressed="${pform.result === r}">${r}</button>`).join("")}</div>` : "";
   renderPlayerRows();
 }
 function renderGameBits() {
@@ -1389,7 +1451,6 @@ function renderGameBits() {
   document.getElementById("pf-gstats").innerHTML = name ? [["플레이", `${ps.length}회`], ["역대 최고 점수", all.length ? Math.max(...all) : "없음"], ["평균 점수", all.length ? Math.round(all.reduce((a, b) => a + b, 0) / all.length * 10) / 10 : "없음"], ["최저 승리 점수", winSc.length ? Math.min(...winSc) : "없음"]].map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join("") : "";
   document.getElementById("pf-exps").innerHTML = exps.map(x => `<button type="button" class="chip fchip" data-pexp="${esc(x)}" aria-pressed="${pform.exps.includes(x)}">${esc(x)}</button>`).join("");
   // 이 게임 기록이 없으면 첫 플레이로 미리 체크 (새 기록일 때만)
-  if (!pform.editId && name && !pform.firstTouched) document.getElementById("pf-first").checked = !PLAYS.some(p => p.game === name);
   hydratePhotos(document.getElementById("pf-recentgames")); hydratePhotos(document.getElementById("pf-gthumb"));
   renderPlayerRows();
 }
@@ -1412,9 +1473,10 @@ function openPlayForm(id, presetGame) {
   const p = id ? PLAYS.find(x => x.id === id) : null;
   pform = {
     editId: p?.id ?? null,
-    players: p ? p.players.map(x => ({ name: x.name, score: x.score ?? "" })) : [{ name: "나", score: "" }],
+    players: p ? p.players.map(x => ({ name: x.name, score: x.score ?? "", rank: x.rank ?? null })) : [{ name: "나", score: "" }],
     rating: p?.rating ?? 0,
-    mode: p?.result ? "coop" : "score",
+    mode: p ? modeOf(p) : "solo",
+    soloKind: soloKindOf(p?.game ?? presetGame ?? "", p?.result),
     result: p?.result ?? null,
     exps: [...(p?.expansions || [])],
     layout: p?.layout ?? "hero",
@@ -1426,14 +1488,13 @@ function openPlayForm(id, presetGame) {
   document.getElementById("pform-title").textContent = p ? "플레이 수정" : "새로운 플레이";
   document.getElementById("pf-date").value = p?.date ?? TODAY;
   document.getElementById("pf-game").value = p?.game ?? presetGame ?? "";
-  document.getElementById("pf-min").value = p?.minutes ?? "";
+  document.getElementById("pf-tmrnote").textContent = p?.minutes ? `기록된 시간 ${p.minutes}분 · 타이머를 쓰면 바뀌어요` : "";
   document.getElementById("pf-oneline").value = p?.oneline ?? "";
   document.getElementById("pf-review").value = p?.review ?? "";
-  document.getElementById("pf-first").checked = !!p?.first;
   document.getElementById("pf-place").value = p?.place ?? "";
   document.getElementById("pf-games").innerHTML = gameNames().map(n => `<option value="${esc(n)}"></option>`).join("");
   renderPlaces(); renderDays();
-  renderMode(); renderStars(); renderGameBits(); renderCollageEditor();
+  renderMode(); renderStars(); renderGameBits(); renderCollageEditor(); renderTimer();
   document.getElementById("pform").hidden = false;
   document.body.classList.add("noscroll");
   document.getElementById("pf-game").focus();
@@ -1503,6 +1564,7 @@ async function savePlay(entry, photos, removed, editId) {
     closePlayForm();
     pstate.month = entry.date.slice(0, 7); pstate.day = entry.date;
     renderPlays();
+    if (pform?.usedTimer) { tSet({ start: null, acc: 0 }); renderTimer(); }
     say(editId ? "수정했어요." : "기록했어요.");
   } catch (err) { say(err.message); }
 }
@@ -1529,11 +1591,11 @@ document.getElementById("plays").addEventListener("click", e => {
 document.getElementById("pform").addEventListener("click", e => {
   if (e.target.closest("[data-pclose]")) return closePlayForm();
   const tg = e.target.closest("[data-ptoggle]"); if (tg) { const el = document.getElementById(tg.dataset.ptoggle); el.hidden = !el.hidden; return; }
-  const a = e.target.closest("[data-padd]"); if (a) { pform.players.push({ name: a.dataset.padd, score: "" }); return renderPlayerRows(); }
+  const a = e.target.closest("[data-padd]"); if (a) { pform.players.push({ name: a.dataset.padd, score: "" }); if (pform.mode === "solo") pform.mode = "compete"; return renderMode(); }
   if (e.target.closest("[data-paddp]")) {
     const inp = document.getElementById("pf-newname");
     const n = inp.value.trim(); if (n) { remember("p-people", n); if (!pform.players.some(p => p.name === n)) pform.players.push({ name: n, score: "" }); }
-    inp.value = ""; return renderPlayerRows();
+    inp.value = ""; if (pform.mode === "solo" && pform.players.length > 1) pform.mode = "compete"; return renderMode();
   }
   const rm = e.target.closest("[data-prem]"); if (rm) { pform.players.splice(Number(rm.dataset.prem), 1); return renderPlayerRows(); }
   const st = e.target.closest("[data-star]"); if (st) { const n = Number(st.dataset.star); pform.rating = pform.rating === n ? 0 : n; return renderStars(); }
@@ -1542,7 +1604,10 @@ document.getElementById("pform").addEventListener("click", e => {
   const mi = e.target.closest("[data-pmin]"); if (mi) { const el = document.getElementById("pf-min"); el.value = Math.max(0, (Number(el.value) || 0) + Number(mi.dataset.pmin)); return; }
   const dy = e.target.closest("[data-pday]"); if (dy) { const t = new Date(TODAY + "T00:00:00"); t.setDate(t.getDate() + Number(dy.dataset.pday)); document.getElementById("pf-date").value = t.toLocaleDateString("sv-SE"); return renderDays(); }
   const pl = e.target.closest("[data-pplace]"); if (pl) { const el = document.getElementById("pf-place"); el.value = el.value === pl.dataset.pplace ? "" : pl.dataset.pplace; return renderPlaces(); }
-  const md = e.target.closest("[data-pmode]"); if (md) { pform.mode = md.dataset.pmode; if (pform.mode === "score") pform.result = null; return renderMode(); }
+  const md = e.target.closest("[data-pmode]"); if (md) { pform.mode = md.dataset.pmode; pform.result = null; if (pform.mode === "solo") pform.players = pform.players.filter(p => p.name === "나").slice(0, 1).concat(pform.players.some(p => p.name === "나") ? [] : [{ name: "나", score: "" }]); return renderMode(); }
+  const kd = e.target.closest("[data-pkind]"); if (kd) { pform.soloKind = kd.dataset.pkind; pform.result = null; return renderMode(); }
+  const rk = e.target.closest("[data-prank]"); if (rk) { const p = pform.players[Number(rk.dataset.prank)]; p.rank = (p.rank ?? 0) >= pform.players.length ? null : (p.rank ?? 0) + 1; return renderPlayerRows(); }
+  const tm = e.target.closest("[data-ptimer]"); if (tm) { const t = tGet(); if (tm.dataset.ptimer === "reset") tSet({ start: null, acc: 0 }); else tSet(t.start ? { start: null, acc: tElapsed(t) } : { start: Date.now(), acc: t.acc }); return renderTimer(); }
   const rs = e.target.closest("[data-presult]"); if (rs) { pform.result = pform.result === rs.dataset.presult ? null : rs.dataset.presult; return renderMode(); }
   const ex = e.target.closest("[data-pexp]"); if (ex) { const n = ex.dataset.pexp; pform.exps = pform.exps.includes(n) ? pform.exps.filter(x => x !== n) : [...pform.exps, n]; return renderGameBits(); }
   const ly = e.target.closest("[data-playout]"); if (ly) { pform.layout = ly.dataset.playout; applyLayout(); return renderCollageEditor(); }
@@ -1554,7 +1619,6 @@ document.getElementById("pform").addEventListener("click", e => {
 document.getElementById("pform").addEventListener("input", e => {
   if (e.target.dataset.pscore != null) pform.players[Number(e.target.dataset.pscore)].score = e.target.value;
   if (e.target.id === "pf-game") renderGameBits();
-  if (e.target.id === "pf-first") pform.firstTouched = true;
   if (e.target.id === "pf-place") renderPlaces();
   if (e.target.id === "pf-date") renderDays();
   if (e.target.id === "pf-photo") {
@@ -1591,18 +1655,20 @@ document.getElementById("playform").addEventListener("submit", e => {
   const old = pform.editId ? PLAYS.find(x => x.id === pform.editId) : null;
   const entry = {
     id: old?.id ?? `${date}-${Math.random().toString(36).slice(2, 8)}`, date, game,
-    players: pform.players.map(p => ({ name: p.name, score: pform.mode === "coop" || p.score === "" || isNaN(Number(p.score)) ? null : Number(p.score) })),
-    minutes: Number(document.getElementById("pf-min").value) || null,
+    mode: pform.mode,
+    players: (() => { const ar = pform.mode === "compete" ? autoRanks(pform.players) : null; return pform.players.map((p, i) => ({ name: p.name, score: pform.mode === "coop" ? null : numScore(p), ...(pform.mode === "compete" && (ar?.[i] ?? p.rank) ? { rank: ar?.[i] ?? p.rank } : {}) })); })(),
+    minutes: tElapsed() ? Math.max(1, Math.round(tElapsed() / 60000)) : old?.minutes ?? null,
     rating: pform.rating || null,
-    result: pform.mode === "coop" ? pform.result : null,
+    result: pform.mode === "compete" ? null : pform.result,
     expansions: pform.exps,
     oneline: document.getElementById("pf-oneline").value.trim() || null,
     review: document.getElementById("pf-review").value.trim() || null,
-    first: document.getElementById("pf-first").checked,
     place: (remember("p-places", document.getElementById("pf-place").value), pform.players.forEach(p => remember("p-people", p.name)), document.getElementById("pf-place").value.trim() || null),
     created: old?.created ?? new Date().toISOString(),
     ...(old ? { edited: new Date().toISOString() } : {})
   };
+  if (pform.mode === "solo" && game) { try { const k = JSON.parse(store.get("p-solokind", "{}")); k[game] = pform.soloKind; store.set("p-solokind", JSON.stringify(k)); } catch {} }
+  pform.usedTimer = tElapsed() > 0;
   const { photos, removed, editId } = pform;
   withToken(() => savePlay(entry, photos, removed, editId));
 });
