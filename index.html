@@ -476,6 +476,7 @@ ul.reasons.detailed { gap: 10px; }
 .pfmeta2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
 .mrow { display: flex !important; align-items: center; gap: 6px; min-height: 44px; padding: 4px 10px; border-radius: 12px; background: var(--paper); min-width: 0; font-weight: 400 !important; }
 .mrow-wide { grid-column: 1 / -1; }
+.mrow[hidden] { display: none !important; }
 .mic { font-size: 1rem; flex: none; }
 .mrow .mi { flex: 1; min-width: 0; font-size: .95rem; }
 .pform .tmin { flex: 0 1 3.2em; text-align: right; -moz-appearance: textfield; }
@@ -520,6 +521,36 @@ ul.reasons.detailed { gap: 10px; }
 .collage .cell img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .collage .w2 { grid-column: span 2; } .collage .h2 { grid-row: span 2; }
 .collage.edit { grid-auto-rows: 84px; }
+.coverbadge { position: absolute; left: 6px; top: 6px; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: #fff; font-size: .7rem; font-weight: 700; }
+.cellbar .hdl { touch-action: none; cursor: grab; font-size: .9rem; }
+.collage .cell.dragging { opacity: .5; }
+.collage .cell.dropto { outline: 3px solid var(--accent); outline-offset: -3px; }
+button.cell { padding: 0; border: 0; cursor: zoom-in; display: block; }
+.pthumbc { position: relative; overflow: hidden; display: block; }
+.pthumbc img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cropper, .pfprog { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; background: rgb(0 0 0 / .72); }
+.cropper[hidden], .pfprog[hidden], .lightbox[hidden] { display: none; }
+.cropbox, .pfprog-box { width: min(440px, 100%); display: grid; gap: 12px; padding: 16px; border-radius: 16px; background: var(--card); }
+.cropframe { position: relative; overflow: hidden; border-radius: 10px; background: #000; touch-action: none; cursor: grab; max-height: 60vh; }
+.cropframe img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.cropzoom { display: flex !important; align-items: center; gap: 8px; }
+.cropzoom input { flex: 1; accent-color: var(--accent); }
+.cropacts { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center; }
+.pfprog-box { justify-items: center; text-align: center; width: min(320px, 100%); padding: 24px 20px; }
+.pfp-icon { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 1.4rem; font-weight: 700; color: #fff; }
+.pfp-icon.spin { border: 4px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+.pfp-icon.done { background: #3a9b5c; }
+.pfp-icon.fail { background: #c4513f; }
+.pfp-bar { width: 100%; height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.pfp-bar i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+.pfp-acts { display: flex; gap: 8px; }
+.lightbox { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: rgb(0 0 0 / .92); }
+.lightbox img { max-width: 100vw; max-height: 100vh; object-fit: contain; touch-action: pan-y; user-select: none; }
+.lbbtn { position: absolute; border: 0; border-radius: 999px; background: rgb(255 255 255 / .14); color: #fff; font-size: 1.4rem; width: 44px; height: 44px; cursor: pointer; }
+.lbclose { top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px; }
+.lbprev { left: 10px; top: 50%; transform: translateY(-50%); }
+.lbnext { right: 10px; top: 50%; transform: translateY(-50%); }
+.lbcount { position: absolute; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); color: #fff; font-size: .85rem; }
 .cellbar { position: absolute; left: 4px; right: 4px; bottom: 4px; display: flex; gap: 3px; justify-content: center; flex-wrap: wrap; }
 .cellbar button { font: inherit; font-size: .72rem; padding: 2px 7px; border-radius: 999px; border: 0; background: rgb(0 0 0 / .6); color: #fff; cursor: pointer; }
 .cellbar button:disabled { opacity: .35; cursor: default; }
@@ -670,6 +701,29 @@ tr.group th { background: var(--paper); color: var(--ink); font-size: .85rem; fo
         </div>
       </form>
     </div>
+  </div>
+  <div id="pf-crop" class="cropper" hidden role="dialog" aria-modal="true" aria-label="사진 자르기">
+    <div class="cropbox">
+      <div id="crop-frame" class="cropframe"><img id="crop-img" alt=""></div>
+      <label class="cropzoom"><span aria-hidden="true">－</span><input id="crop-z" type="range" min="1" max="3" step="0.01" aria-label="확대"><span aria-hidden="true">＋</span></label>
+      <div class="cropacts"><button type="button" class="mchip" data-cropreset>원래대로</button><span></span><button type="button" class="mchip" data-cropcancel>취소</button><button type="button" class="tbtn" data-cropok>완료</button></div>
+    </div>
+  </div>
+  <div id="pf-prog" class="pfprog" hidden aria-live="polite">
+    <div class="pfprog-box">
+      <span id="pfp-icon" class="pfp-icon spin" aria-hidden="true"></span>
+      <b id="pfp-t">저장하는 중</b>
+      <div class="pfp-bar"><i id="pfp-bar"></i></div>
+      <span id="pfp-s" class="small"></span>
+      <div id="pfp-acts" class="pfp-acts" hidden><button type="button" class="mchip" data-pfpclose>닫기</button><button type="button" class="tbtn" data-pfpretry>다시 시도</button></div>
+    </div>
+  </div>
+  <div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-label="사진 크게 보기">
+    <img id="lb-img" alt="">
+    <button type="button" class="lbbtn lbclose" data-lbclose aria-label="닫기">✕</button>
+    <button type="button" class="lbbtn lbprev" data-lbstep="-1" aria-label="이전 사진">‹</button>
+    <button type="button" class="lbbtn lbnext" data-lbstep="1" aria-label="다음 사진">›</button>
+    <span id="lb-count" class="lbcount"></span>
   </div>
   <div id="drawer" class="drawer" hidden>
     <div class="drawer-back" data-dclose></div>
@@ -1339,7 +1393,7 @@ const stars = r => r ? `<span class="stars" aria-label="별점 ${r}점">${"★".
 const winners = p => { if ((p.players || []).some(x => x.rank)) return new Set(p.players.filter(x => x.rank === 1).map(x => x.name)); const sc = (p.players || []).filter(x => typeof x.score === "number"); if (sc.length < 2) return new Set(); const m = Math.max(...sc.map(x => x.score)); return new Set(sc.filter(x => x.score === m).map(x => x.name)); };
 const firstImg = p => { const ph = photosOf(p)[0]; return ph ? { gh: ph.path } : gameImage(p.game); };
 const imgTag = (src, attrs) => src?.gh ? `<img ${attrs} data-ghimg="${esc(src.gh)}" alt="">` : src && src.startsWith("https://") ? `<img ${attrs} src="${esc(src)}" alt="" loading="lazy">` : "";
-const collage = (list, layout) => `<div class="collage">${list.map((ph, i) => { const [w, h] = LAYOUTS[layout ?? "hero"]?.size(i, list.length) ?? [ph.w, ph.h]; return `<div class="cell w${w} h${h}"><img data-ghimg="${esc(ph.path)}" alt=""></div>`; }).join("")}</div>`;
+const collage = (list, layout, pid) => `<div class="collage"${pid ? ` data-lbp="${esc(pid)}"` : ""}>${list.map((ph, i) => { const [w, h] = LAYOUTS[layout ?? "hero"]?.size(i, list.length) ?? [ph.w, ph.h]; return `<button type="button" class="cell w${w} h${h}" data-lbi="${i}" aria-label="사진 ${i + 1} 크게 보기"><img data-ghimg="${esc(ph.path)}" alt="" style="${cropStyle(ph.crop)}"></button>`; }).join("")}</div>`;
 
 const DOW = "일월화수목금토";
 const shortDate = d => { const t = new Date(d + "T00:00:00"); return `${t.getMonth() + 1}월 ${t.getDate()}일 (${DOW[t.getDay()]})`; };
@@ -1353,7 +1407,7 @@ function playCard(p) {
   const w = winners(p), ph = photosOf(p), m = modeOf(p), ps = p.players || [];
   const others = ps.filter(x => x.name !== "나" && x.name !== BOT).map(x => x.name);
   const line = [p.rating ? `<span class="pst" aria-label="별점 ${p.rating}점">${"★".repeat(p.rating)}</span>` : "", p.place && `📍 ${esc(p.place)}`, others.length && `👥 ${others.map(esc).join(", ")}`].filter(Boolean).join(`<span class="dot">·</span>`);
-  const rt = resultTag(p), thumb = ph[0] ? `<img class="pthumb" data-ghimg="${esc(ph[0].path)}" alt="">` : imgTag(gameImage(p.game), 'class="pthumb"') || `<span class="pthumb noimg">${esc((p.game || "?").slice(0, 1))}</span>`;
+  const rt = resultTag(p), thumb = ph[0] ? `<span class="pthumb pthumbc"><img data-ghimg="${esc(ph[0].path)}" alt="" style="${cropStyle(ph[0].crop)}"></span>` : imgTag(gameImage(p.game), 'class="pthumb"') || `<span class="pthumb noimg">${esc((p.game || "?").slice(0, 1))}</span>`;
   const bot = ps.find(x => x.name === BOT), board = ps.length > 1 && ps.some(x => x.rank || typeof x.score === "number")
     ? `<ol class="pboard">${[...ps].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99) || (b.score ?? -1e9) - (a.score ?? -1e9)).map(x => `<li class="${w.has(x.name) ? "win" : ""}"><span class="pr">${x.rank ?? ""}</span><span class="pn">${x.name === BOT ? "🤖 " : ""}${esc(x.name)}</span><span class="psc">${typeof x.score === "number" ? x.score : ""}</span></li>`).join("")}</ol>` : "";
   const meta = [p.minutes && `⏱ ${p.minutes}분`, p.expansions?.length && `🧩 ${p.expansions.map(esc).join(", ")}`, m === "solo" && !bot && typeof ps[0]?.score === "number" && `내 점수 ${ps[0].score}점`].filter(Boolean).join(`<span class="dot">·</span>`);
@@ -1368,7 +1422,7 @@ function playCard(p) {
       <span class="pc-side">${rt ? `<span class="pill ${rt.good === true ? "d-buy" : rt.good === false ? "d-no" : "d-none"}">${esc(rt.t)}</span>` : ""}${isFirstPlay(p) ? `<span class="pill d-done">첫 플레이</span>` : ""}</span>
     </summary>
     <div class="pc-more">
-      ${ph.length ? collage(ph, p.layout) : ""}
+      ${ph.length ? collage(ph, p.layout, p.id) : ""}
       ${board}
       ${meta ? `<p class="pmeta">${meta}</p>` : ""}
       ${p.review ? `<p class="preview">${esc(p.review)}</p>` : ""}
@@ -1509,17 +1563,111 @@ function renderGameBits() {
 }
 // 의견 요약: 별점·한줄평
 
+// ---- 사진: 자르기(보이는 부분), 대표 사진, 끌어서 순서 바꾸기, 크게 보기 ----
+const cropStyle = c => c ? `object-position:${c.x}% ${c.y}%;transform:scale(${c.z});transform-origin:${c.x}% ${c.y}%` : "";
+let cropping = null;
+function openCrop(i) {
+  const ph = pform.photos[i], cell = document.querySelector(`#pf-collage [data-pcell="${i}"]`);
+  const r = cell?.getBoundingClientRect(), ratio = r && r.height ? r.width / r.height : 1;
+  cropping = { i, c: { ...(ph.crop ?? { x: 50, y: 50, z: 1 }) } };
+  const frame = document.getElementById("crop-frame"), img = document.getElementById("crop-img");
+  frame.style.aspectRatio = String(ratio);
+  img.removeAttribute("src"); delete img.dataset.ghimg;
+  if (ph.url) img.src = ph.url; else { img.dataset.ghimg = ph.path; hydratePhotos(frame); }
+  document.getElementById("crop-z").value = cropping.c.z;
+  applyCrop(); document.getElementById("pf-crop").hidden = false;
+}
+const applyCrop = () => { document.getElementById("crop-img").style.cssText = cropStyle(cropping.c); };
+let cropDrag = null;
+document.addEventListener("pointerdown", e => {
+  if (!e.target.closest("#crop-frame")) return;
+  e.preventDefault(); cropDrag = { x: e.clientX, y: e.clientY, c: { ...cropping.c } }; e.target.setPointerCapture?.(e.pointerId);
+});
+document.addEventListener("pointermove", e => {
+  if (!cropDrag) return;
+  const f = document.getElementById("crop-frame").getBoundingClientRect(), k = 100 / cropping.c.z;
+  cropping.c.x = Math.min(100, Math.max(0, cropDrag.c.x - (e.clientX - cropDrag.x) / f.width * k));
+  cropping.c.y = Math.min(100, Math.max(0, cropDrag.c.y - (e.clientY - cropDrag.y) / f.height * k));
+  applyCrop();
+});
+document.addEventListener("pointerup", () => { cropDrag = null; });
+document.addEventListener("input", e => { if (e.target.id === "crop-z") { cropping.c.z = Number(e.target.value); applyCrop(); } });
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-cropcancel]")) { document.getElementById("pf-crop").hidden = true; cropping = null; return; }
+  if (e.target.closest("[data-cropreset]")) { cropping.c = { x: 50, y: 50, z: 1 }; document.getElementById("crop-z").value = 1; return applyCrop(); }
+  if (e.target.closest("[data-cropok]")) { const c = cropping.c; pform.photos[cropping.i].crop = c.z === 1 && c.x === 50 && c.y === 50 ? undefined : c; document.getElementById("pf-crop").hidden = true; cropping = null; return renderCollageEditor(); }
+});
+// 순서 바꾸기: ⠿ 손잡이를 끌어서 다른 사진 위에 놓기 (마우스·손가락 모두)
+let pdrag = null;
+document.addEventListener("pointerdown", e => {
+  const h = e.target.closest("[data-pphdrag]"); if (!h) return;
+  e.preventDefault(); pdrag = { from: Number(h.dataset.i) }; h.setPointerCapture?.(e.pointerId);
+  h.closest(".cell").classList.add("dragging");
+});
+document.addEventListener("pointermove", e => {
+  if (!pdrag) return;
+  document.querySelectorAll("#pf-collage .dropto").forEach(c => c.classList.remove("dropto"));
+  const to = document.elementFromPoint(e.clientX, e.clientY)?.closest("#pf-collage [data-pcell]");
+  if (to) { to.classList.add("dropto"); pdrag.to = Number(to.dataset.pcell); }
+});
+document.addEventListener("pointerup", () => {
+  if (!pdrag) return;
+  const { from, to } = pdrag; pdrag = null;
+  if (to != null && to !== from) { const [ph] = pform.photos.splice(from, 1); pform.photos.splice(to, 0, ph); applyLayout(); }
+  renderCollageEditor();
+});
+// 크게 보기
+let lb = null;
+async function showLb() {
+  const ph = lb.list[lb.i], img = document.getElementById("lb-img");
+  img.removeAttribute("src"); img.src = await photoURL(ph.path) ?? "";
+  document.getElementById("lb-count").textContent = lb.list.length > 1 ? `${lb.i + 1} / ${lb.list.length}` : "";
+  document.querySelectorAll("[data-lbstep]").forEach(b => { b.hidden = lb.list.length < 2; });
+}
+const lbStep = d => { lb.i = (lb.i + d + lb.list.length) % lb.list.length; showLb(); };
+const lbClose = () => { lb = null; document.getElementById("lightbox").hidden = true; if (!drawerOpen && document.getElementById("pform").hidden) document.body.classList.remove("noscroll"); };
+document.addEventListener("click", e => {
+  const c = e.target.closest("[data-lbp] [data-lbi]");
+  if (c) { const p = PLAYS.find(x => x.id === c.closest("[data-lbp]").dataset.lbp); if (!p) return; lb = { list: photosOf(p), i: Number(c.dataset.lbi) }; document.getElementById("lightbox").hidden = false; document.body.classList.add("noscroll"); return showLb(); }
+  if (!lb) return;
+  const st = e.target.closest("[data-lbstep]"); if (st) return lbStep(Number(st.dataset.lbstep));
+  if (e.target.closest("[data-lbclose]") || e.target.id === "lightbox") lbClose();
+});
+document.addEventListener("keydown", e => { if (!lb) return; if (e.key === "Escape") lbClose(); if (e.key === "ArrowLeft") lbStep(-1); if (e.key === "ArrowRight") lbStep(1); });
+let lbSwipe = null;
+document.addEventListener("pointerdown", e => { if (lb && e.target.id === "lb-img") lbSwipe = e.clientX; });
+document.addEventListener("pointerup", e => { if (lbSwipe == null) return; const dx = e.clientX - lbSwipe; lbSwipe = null; if (Math.abs(dx) > 50) lbStep(dx < 0 ? 1 : -1); });
+// ---- 저장 진행 표시: 화면 가운데 큰 상자로 단계·진행률·결과를 보여 준다 ----
+let lastSave = null;
+function prog(state, title, frac, sub) {
+  document.getElementById("pf-prog").hidden = state === "off";
+  if (state === "off") return;
+  const icon = document.getElementById("pfp-icon");
+  icon.className = "pfp-icon " + (state === "busy" ? "spin" : state);
+  icon.textContent = state === "done" ? "✓" : state === "fail" ? "!" : "";
+  document.getElementById("pfp-t").textContent = title;
+  document.getElementById("pfp-bar").style.width = `${Math.round((frac ?? 0) * 100)}%`;
+  document.getElementById("pfp-s").textContent = sub ?? "";
+  document.getElementById("pfp-acts").hidden = state !== "fail";
+  document.getElementById("pf-save").disabled = state === "busy";
+}
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-pfpclose]")) prog("off");
+  if (e.target.closest("[data-pfpretry]") && lastSave) withToken(() => savePlay(...lastSave));
+});
 function renderCollageEditor() {
   document.getElementById("pf-layouts").innerHTML = pform.photos.length > 1 ? Object.entries(LAYOUTS).map(([k, v]) => `<button type="button" class="chip fchip" data-playout="${k}" aria-pressed="${pform.layout === k}">${v.label}</button>`).join("") : "";
   const el = document.getElementById("pf-collage");
-  el.innerHTML = pform.photos.length ? `<div class="collage edit">${pform.photos.map((ph, i) => `<div class="cell w${ph.w} h${ph.h}" draggable="true" data-pcell="${i}">
-      ${ph.url ? `<img src="${esc(ph.url)}" alt="">` : `<img data-ghimg="${esc(ph.path)}" alt="">`}
+  el.innerHTML = pform.photos.length ? `<div class="collage edit">${pform.photos.map((ph, i) => `<div class="cell w${ph.w} h${ph.h}" data-pcell="${i}">
+      ${ph.url ? `<img src="${esc(ph.url)}" alt="" style="${cropStyle(ph.crop)}">` : `<img data-ghimg="${esc(ph.path)}" alt="" style="${cropStyle(ph.crop)}">`}
+      ${i === 0 ? `<span class="coverbadge">대표</span>` : ""}
       <div class="cellbar">
-        <button type="button" data-pphmove="-1" data-i="${i}" aria-label="앞으로" ${i === 0 ? "disabled" : ""}>‹</button>
-        <button type="button" data-pphmove="1" data-i="${i}" aria-label="뒤로" ${i === pform.photos.length - 1 ? "disabled" : ""}>›</button>
+        ${pform.photos.length > 1 ? `<button type="button" class="hdl" data-pphdrag data-i="${i}" aria-label="끌어서 순서 바꾸기">⠿</button>` : ""}
+        ${i ? `<button type="button" data-pphcover data-i="${i}">대표로</button>` : ""}
+        <button type="button" data-pphcrop data-i="${i}">자르기</button>
         <button type="button" data-pphdel data-i="${i}" aria-label="사진 빼기">✕</button>
       </div>
-    </div>`).join("")}</div>${pform.photos.length > 1 ? `<p class="small">배치를 고르고 ‹ › 로 순서를 바꿔요. 보이는 그대로 저장돼요.</p>` : ""}` : "";
+    </div>`).join("")}</div>` : "";
   hydratePhotos(el);
 }
 function openPlayForm(id, presetGame) {
@@ -1596,31 +1744,38 @@ async function deletePhotoFile(path, game) {
   photoCache.delete(path);
 }
 async function savePlay(entry, photos, removed, editId) {
-  say("저장하는 중…");
+  lastSave = [entry, photos, removed, editId];
+  const todo = photos.filter(ph => ph.file).length, steps = todo + 1 + removed.length; let done = 0;
+  prog("busy", todo ? "사진 올리는 중" : "저장하는 중", 0, todo ? `0 / ${todo}장` : "");
   try {
     const saved = [];
     for (const [n, ph] of photos.entries()) {
       if (ph.file) {
         const path = `photos/${entry.id}-${Date.now().toString(36)}${n}.jpg`;
-        say(`사진 올리는 중… (${n + 1}/${photos.length})`);
+        prog("busy", "사진 올리는 중", done / steps, `${done + 1} / ${todo}장`);
         await ghCheck(await fetch(`https://api.github.com/repos/${REPO}/contents/${path}`, { method: "PUT", headers: ghHeaders(), body: JSON.stringify({ message: `플레이 사진: ${entry.game} ${entry.date}`, content: await shrinkPhoto(ph.file) }) }), "사진 올리기");
-        saved.push({ path, w: ph.w, h: ph.h });
-      } else saved.push({ path: ph.path, w: ph.w, h: ph.h });
+        ph.path = path; delete ph.file; done++;  // 다시 시도할 때 같은 사진을 또 올리지 않게
+        saved.push({ path, w: ph.w, h: ph.h, ...(ph.crop ? { crop: ph.crop } : {}) });
+      } else saved.push({ path: ph.path, w: ph.w, h: ph.h, ...(ph.crop ? { crop: ph.crop } : {}) });
     }
     entry.photos = saved;
     entry.layout = pform.layout;
     delete entry.photo;
+    prog("busy", "기록 저장하는 중", done / steps, "");
     await editPlays(d => {
       const i = editId ? d.findIndex(x => x.id === editId) : -1;
       if (i >= 0) d[i] = { ...d[i], ...entry }; else d.push(entry);
     }, `${editId ? "플레이 기록 수정" : "플레이 기록"}: ${entry.game} ${entry.date}`);
-    for (const path of removed) await deletePhotoFile(path, entry.game);
+    for (const path of removed) { prog("busy", "뺀 사진 지우는 중", ++done / steps, ""); await deletePhotoFile(path, entry.game); }
+    prog("done", editId ? "수정했어요" : "기록했어요", 1, `${entry.game} · ${shortDate(entry.date)}`);
+    await new Promise(r => setTimeout(r, 1100));
+    prog("off");
     closePlayForm();
     pstate.month = entry.date.slice(0, 7); pstate.day = entry.date;
     renderPlays();
     if (pform?.usedTimer) { tSet({ start: null, acc: 0 }); renderTimer(); }
     say(editId ? "수정했어요." : "기록했어요.");
-  } catch (err) { say(err.message); }
+  } catch (err) { prog("fail", "저장하지 못했어요", done / steps, `${err.message} 올린 사진은 다시 올리지 않아요.`); }
 }
 async function deletePlay(id) {
   say("삭제하는 중…");
@@ -1666,12 +1821,14 @@ document.getElementById("pform").addEventListener("click", e => {
   const rs = e.target.closest("[data-presult]"); if (rs) { pform.result = pform.result === rs.dataset.presult ? null : rs.dataset.presult; return renderMode(); }
   const ex = e.target.closest("[data-pexp]"); if (ex) { const n = ex.dataset.pexp; pform.exps = pform.exps.includes(n) ? pform.exps.filter(x => x !== n) : [...pform.exps, n]; return renderGameBits(); }
   const ly = e.target.closest("[data-playout]"); if (ly) { pform.layout = ly.dataset.playout; applyLayout(); return renderCollageEditor(); }
+  const cv = e.target.closest("[data-pphcover]"); if (cv) { const [ph] = pform.photos.splice(Number(cv.dataset.i), 1); pform.photos.unshift(ph); applyLayout(); return renderCollageEditor(); }
+  const cr = e.target.closest("[data-pphcrop]"); if (cr) return openCrop(Number(cr.dataset.i));
   const mv = e.target.closest("[data-pphmove]");
   if (mv) { const i = Number(mv.dataset.i), j = i + Number(mv.dataset.pphmove); [pform.photos[i], pform.photos[j]] = [pform.photos[j], pform.photos[i]]; applyLayout(); return renderCollageEditor(); }
   const dp = e.target.closest("[data-pphdel]");
   if (dp) { const [ph] = pform.photos.splice(Number(dp.dataset.i), 1); if (ph.path) pform.removed.push(ph.path); if (ph.url) URL.revokeObjectURL(ph.url); applyLayout(); return renderCollageEditor(); }
 });
-document.getElementById("pform").addEventListener("change", e => { if (e.target.dataset.pscore != null && pform.mode === "compete") renderPlayerRows(); });
+document.getElementById("pform").addEventListener("change", e => { if (e.target.dataset.pscore == null) return; pform.players[Number(e.target.dataset.pscore)].score = e.target.value; if (pform.mode === "compete") renderPlayerRows(); if (pform.mode === "solo") renderResult(); });
 document.getElementById("pform").addEventListener("input", e => {
   if (e.target.dataset.pscore != null) { pform.players[Number(e.target.dataset.pscore)].score = e.target.value; if (pform.mode === "solo") renderResult(); }
   if (e.target.id === "pf-game") renderGameBits();
@@ -1706,6 +1863,8 @@ document.getElementById("playform").addEventListener("keydown", e => {
 document.getElementById("playform").addEventListener("submit", e => {
   e.preventDefault();
   if (e.submitter?.id !== "pf-save") return;
+  document.querySelectorAll("#pf-players [data-pscore]").forEach(inp => { pform.players[Number(inp.dataset.pscore)].score = inp.value; });
+  autoSolo();
   const game = document.getElementById("pf-game").value.trim();
   const date = document.getElementById("pf-date").value;
   if (!game || !date) return say("날짜와 게임을 입력해 주세요.");
@@ -1859,7 +2018,7 @@ function refresh() {
   if (b.getAttribute("aria-busy") === "true") return;
   b.setAttribute("aria-busy", "true"); ptr.textContent = "불러오는 중…"; ptr.classList.add("show");
   // 화면 코드까지 새로 받도록 페이지 전체를 다시 연다 (홈 화면 앱은 브라우저 새로고침이 없음)
-  location.reload();
+  location.replace(location.pathname + "?v=" + Date.now() + location.hash);
 }
 document.getElementById("refresh").addEventListener("click", refresh);
 let pullY = null;
