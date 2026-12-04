@@ -392,6 +392,64 @@ ul.reasons.detailed { gap: 10px; }
 .pfcoop button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
 .pfstats { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 4px 10px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 18%, var(--paper)); font-size: .82rem; }
 .pfstats:empty { display: none; }
+/* ---- 플레이 기록: 기본 정보 카드 ---- */
+.pfmeta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mf { display: grid; gap: 6px; align-content: start; padding: 10px 12px; border-radius: 14px; background: var(--paper); min-width: 0; }
+.mf-wide { grid-column: 1 / -1; }
+.ml { font-size: .72rem; font-weight: 600; letter-spacing: .02em; color: var(--muted); }
+.pform .mi { border: 0 !important; background: none !important; padding: 0 !important; font-size: 1rem; font-weight: 600; color: var(--ink); width: 100%; min-width: 0; outline: none; }
+.pform .mi::placeholder { font-weight: 400; color: var(--muted); }
+.mchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mchips:empty { display: none; }
+.mchip { font: inherit; font-size: .8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+.mchip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.stepper { display: grid; grid-template-columns: 34px 1fr 34px; align-items: center; gap: 4px; }
+.stepper > button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 1.1rem; line-height: 1; cursor: pointer; }
+.stepval { display: flex !important; align-items: baseline; justify-content: center; gap: 2px; font-weight: 400 !important; }
+.pform .stepval input { width: 3.2em; text-align: center; border: 0 !important; background: none !important; padding: 0 !important; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; outline: none; -moz-appearance: textfield; }
+.stepval input::-webkit-outer-spin-button, .stepval input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.stepval span { font-size: .8rem; color: var(--muted); }
+.mf-switch { grid-template-columns: 1fr auto; align-items: center; cursor: pointer; font-weight: 400 !important; }
+.mf-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.sw { width: 42px; height: 24px; border-radius: 999px; background: var(--line); position: relative; transition: background .15s; }
+.sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgb(0 0 0 / .25); }
+.mf-switch input:checked + .sw { background: var(--accent); }
+.mf-switch input:checked + .sw::after { transform: translateX(18px); }
+.mf-switch input:focus-visible + .sw { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* ---- 함께한 사람 ---- */
+.pfpeople { display: grid; gap: 8px; }
+.pfph { display: flex; justify-content: space-between; align-items: center; }
+.pfph h3 { margin: 0; font-size: .95rem; }
+.mseg { display: inline-flex; padding: 2px; border-radius: 999px; background: var(--paper); }
+.mseg button { font: inherit; font-size: .78rem; padding: 4px 12px; border: 0; border-radius: 999px; background: none; color: var(--muted); cursor: pointer; }
+.mseg button[aria-pressed="true"] { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.pfplayers { gap: 0 !important; border-radius: 14px; background: var(--paper); padding: 2px 12px; }
+.pfplayers .pfrow { grid-template-columns: 1fr 5em 1.6em !important; border-bottom: 1px solid var(--line); padding: 8px 0; }
+.pfplayers .pfrow:last-child { border-bottom: 0; }
+.pfav { width: 32px !important; height: 32px !important; font-size: .85rem; }
+.pfbest { font-size: .72rem; color: var(--muted) !important; }
+.pform .pscore { width: 100%; text-align: right; border: 0 !important; background: none !important; padding: 2px 0 !important; font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); outline: none; -moz-appearance: textfield; }
+.pscore::-webkit-outer-spin-button, .pscore::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.pscore:focus { box-shadow: inset 0 -2px 0 var(--accent); }
+.pfx { font-size: 1.2rem !important; }
+.addp { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.pform .addp input { border-radius: 999px !important; padding: 7px 14px !important; }
+.madd { padding: 7px 14px; }
+.pfcoop button { font-size: .95rem; }
+.photodrop { padding: 30px 12px !important; }
+.pdicon { font-size: 1.6rem; line-height: 1; }
+@media (hover: hover) { .pdtip::after { content: " · 끌어다 놓아도 돼요"; } }
+.pfcol { display: grid; gap: 14px; align-content: start; min-width: 0; }
+#pform .drawer-panel > *, .pf2 > * { min-width: 0; }
+.pf2 { grid-template-columns: minmax(0, 1fr); }
+/* PC: 왼쪽 정보, 오른쪽 소감·사진 */
+@media (min-width: 900px) {
+  #pform .drawer-panel { width: min(960px, 100%); }
+  .pf2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; align-items: start; }
+  .pf2 .pfbar { grid-column: 1 / -1; }
+  .pf2 .pfcol-b { position: sticky; top: 64px; }
+}
+@media (max-width: 360px) { .pfmeta { grid-template-columns: 1fr; } }
 .pfreview textarea { min-height: 7em; }
 .starpick.big .star { font-size: 1.9rem; }
 .photodrop { display: grid !important; justify-items: center; gap: 4px; padding: 26px 12px; border: 2px dashed var(--line); border-radius: 12px; color: var(--accent); font-size: 1.05rem; font-weight: 600 !important; cursor: pointer; text-align: center; }
@@ -498,47 +556,65 @@ tr.group th { background: var(--paper); color: var(--ink); font-size: .85rem; fo
           <button type="submit" id="pf-save" class="pfbtn pfsave">저장</button>
         </div>
 
+        <div class="pfcol pfcol-a">
         <div class="pfgame">
           <span id="pf-gthumb" class="pfthumb"></span>
-          <input id="pf-game" list="pf-games" placeholder="게임 고르기" autocomplete="off" aria-label="게임">
+          <input id="pf-game" list="pf-games" placeholder="어떤 게임을 했나요?" autocomplete="off" aria-label="게임">
           <datalist id="pf-games"></datalist>
         </div>
         <div id="pf-recentgames" class="gtiles"></div>
 
-        <div class="pfcells">
-          <label class="pfcell"><span class="pfic" aria-hidden="true">📅</span><input id="pf-date" type="date" aria-label="날짜"></label>
-          <label class="pfcell"><span class="pfic" aria-hidden="true">📍</span><input id="pf-place" placeholder="장소" autocomplete="off" aria-label="장소"></label>
-          <label class="pfcell"><span class="pfic" aria-hidden="true">⏱</span><input id="pf-min" type="number" min="0" inputmode="numeric" placeholder="시간 (분)" aria-label="플레이 시간(분)"></label>
-          <label class="pfcell"><span class="pfic" aria-hidden="true">🌱</span><span class="grow">첫 플레이</span><input id="pf-first" type="checkbox"></label>
-          <button type="button" class="pfcell" data-ptoggle="pf-expsec"><span class="pfic" aria-hidden="true">🧩</span><span id="pf-expsum" class="grow">확장 없음</span><span class="chev">›</span></button>
-          <div class="pfcell"><span class="pfic" aria-hidden="true">🏆</span><div class="seg" role="group" aria-label="결과 방식"><button type="button" class="chip" data-pmode="score">점수</button><button type="button" class="chip" data-pmode="coop">협력</button></div></div>
+        <div class="pfmeta">
+          <div class="mf">
+            <span class="ml">날짜</span>
+            <input id="pf-date" class="mi" type="date" aria-label="날짜">
+            <div class="mchips"><button type="button" class="mchip" data-pday="0">오늘</button><button type="button" class="mchip" data-pday="-1">어제</button></div>
+          </div>
+          <div class="mf">
+            <span class="ml">플레이 시간</span>
+            <div class="stepper">
+              <button type="button" data-pmin="-10" aria-label="10분 줄이기">−</button>
+              <label class="stepval"><input id="pf-min" type="number" min="0" step="5" inputmode="numeric" placeholder="0" aria-label="플레이 시간(분)"><span>분</span></label>
+              <button type="button" data-pmin="10" aria-label="10분 늘리기">+</button>
+            </div>
+          </div>
+          <div class="mf mf-wide">
+            <span class="ml">장소</span>
+            <input id="pf-place" class="mi" placeholder="어디서 했나요?" autocomplete="off" aria-label="장소">
+            <div id="pf-placeq" class="mchips"></div>
+          </div>
+          <label class="mf mf-wide mf-switch"><span class="ml">이 게임 첫 플레이</span><input id="pf-first" type="checkbox" role="switch"><span class="sw" aria-hidden="true"></span></label>
+          <div id="pf-expsec" class="mf mf-wide" hidden><span class="ml">사용한 확장</span><div id="pf-exps" class="mchips"></div></div>
         </div>
-        <div id="pf-placeq" class="ctools qrow"></div>
-        <div id="pf-minq" class="ctools qrow"></div>
-        <div id="pf-expsec" class="pfpanel" hidden><div id="pf-exps" class="ctools"></div></div>
 
-        <div class="pfhead"><span>함께한 사람</span><span class="small" id="pf-scorehint">점수 칸에 바로 입력 · 가장 높은 점수가 승리</span></div>
-        <div id="pf-players" class="pfplayers"></div>
-        <div class="pf-addrow"><input id="pf-newname" placeholder="이름 입력 후 엔터" autocomplete="off" enterkeyhint="done" aria-label="함께한 사람 추가"><button type="button" class="chip" data-paddp>추가</button></div>
-        <div id="pf-recent" class="ctools"></div>
-        <div id="pf-coop" class="pfcoop" hidden><button type="button" data-presult="성공">🏆 전원 승리</button><button type="button" data-presult="실패">💀 모두 졌다</button></div>
+        <section class="pfpeople">
+          <div class="pfph"><h3>함께한 사람</h3><div class="mseg" role="group" aria-label="결과 방식"><button type="button" data-pmode="score">점수</button><button type="button" data-pmode="coop">협력</button></div></div>
+          <div id="pf-players" class="pfplayers"></div>
+          <div class="addp"><input id="pf-newname" placeholder="이름" autocomplete="off" enterkeyhint="done" aria-label="함께한 사람 이름"><button type="button" class="mchip madd" data-paddp>추가</button></div>
+          <div id="pf-recent" class="mchips"></div>
+          <div id="pf-coop" class="pfcoop" hidden><button type="button" data-presult="성공">전원 승리</button><button type="button" data-presult="실패">모두 패배</button></div>
+        </section>
+        <div id="pf-gstats" class="pfstats"></div>
+        </div>
+
+        <div class="pfcol pfcol-b">
 
         <section class="pfsec pfreview">
           <h3>소감</h3>
           <div id="pf-stars" class="starpick big" role="group" aria-label="별점"></div>
           <input id="pf-oneline" maxlength="60" placeholder="한 줄 소감 (목록에 보여요)" aria-label="한 줄 소감">
-          <textarea id="pf-review" rows="5" placeholder="오늘 플레이는 어땠나요? 기억하고 싶은 장면, 전략, 아쉬운 점…" aria-label="긴 소감"></textarea>
+          <textarea id="pf-review" rows="5" placeholder="기억하고 싶은 장면, 전략, 아쉬운 점" aria-label="긴 소감"></textarea>
         </section>
 
         <section class="pfsec pfphotos">
           <h3>사진</h3>
-          <label class="photodrop">📷 사진 추가<span class="small">여러 장 가능 · 노트북에선 끌어다 놓기</span><input id="pf-photo" type="file" accept="image/*" multiple></label>
+          <label class="photodrop"><span class="pdicon" aria-hidden="true">＋</span>사진 추가<span class="small pdtip">여러 장 고를 수 있어요</span><input id="pf-photo" type="file" accept="image/*" multiple></label>
           <div id="pf-layouts" class="ctools"></div>
           <div id="pf-collage"></div>
         </section>
 
-        <div id="pf-gstats" class="pfstats"></div>
         <p class="small notice">기록과 사진은 비공개 저장소에 저장돼요.</p>
+        </div>
       </form>
     </div>
   </div>
@@ -1277,6 +1353,7 @@ const ownedExpansions = name => {
   return [...new Set([...(c?.expansions || []).map(x => x.name), ...(a?.expansions || []).filter(x => x.decision === "보유").map(x => x.name)])];
 };
 const places = () => [...new Set([...remembered("p-places"), ...PLAYS.map(p => p.place).filter(Boolean)])].slice(0, 12);
+const renderDays = () => { const v = document.getElementById("pf-date").value; document.querySelectorAll("[data-pday]").forEach(b => { const t = new Date(TODAY + "T00:00:00"); t.setDate(t.getDate() + Number(b.dataset.pday)); b.setAttribute("aria-pressed", t.toLocaleDateString("sv-SE") === v); }); };
 const renderPlaces = () => { const cur = document.getElementById("pf-place").value.trim(); document.getElementById("pf-placeq").innerHTML = places().map(n => `<button type="button" class="chip fchip" data-pplace="${esc(n)}" aria-pressed="${n === cur}">${esc(n)}</button>`).join(""); };
 
 function renderPlayerRows() {
@@ -1284,9 +1361,9 @@ function renderPlayerRows() {
   const game = document.getElementById("pf-game").value.trim();
   const best = n => { const sc = PLAYS.filter(x => x.game === game).map(x => x.players?.find(y => y.name === n)?.score).filter(v => typeof v === "number"); return sc.length ? Math.max(...sc) : null; };
   document.getElementById("pf-players").innerHTML = pform.players.map((p, i) => `<div class="pfrow">
-    <span class="pfwho"><span class="pfav" aria-hidden="true">${esc(p.name.slice(0, 1))}</span><span><span class="pfname">${esc(p.name)}</span><span class="pfbest">최고 점수: ${best(p.name) ?? "없음"}</span></span></span>
-    ${coop ? "<span></span>" : `<input class="oin num" type="number" inputmode="decimal" placeholder="점수" value="${esc(p.score)}" data-pscore="${i}" aria-label="${esc(p.name)} 점수">`}
-    ${p.name === "나" ? "<span></span>" : `<button type="button" class="pfx" data-prem="${i}" aria-label="${esc(p.name)} 빼기">✕</button>`}
+    <span class="pfwho"><span class="pfav" aria-hidden="true">${esc(p.name.slice(0, 1))}</span><span><span class="pfname">${esc(p.name)}</span>${best(p.name) != null ? `<span class="pfbest">최고 ${best(p.name)}점</span>` : ""}</span></span>
+    ${coop ? "<span></span>" : `<input class="pscore" type="number" inputmode="decimal" placeholder="—" value="${esc(p.score)}" data-pscore="${i}" aria-label="${esc(p.name)} 점수">`}
+    ${p.name === "나" ? "<span></span>" : `<button type="button" class="pfx" data-prem="${i}" aria-label="${esc(p.name)} 빼기">×</button>`}
   </div>`).join("");
   const have = new Set(pform.players.map(p => p.name));
   document.getElementById("pf-recent").innerHTML = recentPlayers().filter(n => !have.has(n)).map(n => `<button type="button" class="chip fchip" data-padd="${esc(n)}">+ ${esc(n)}</button>`).join("");
@@ -1297,7 +1374,6 @@ function renderStars() {
 function renderMode() {
   document.querySelectorAll("[data-pmode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.pmode === pform.mode));
   document.getElementById("pf-coop").hidden = pform.mode !== "coop";
-  document.getElementById("pf-scorehint").textContent = pform.mode === "coop" ? "아래에서 결과를 골라요" : "점수 칸에 바로 입력 · 가장 높은 점수가 승리";
   document.querySelectorAll("[data-presult]").forEach(b => b.setAttribute("aria-pressed", b.dataset.presult === pform.result));
   renderPlayerRows();
 }
@@ -1306,8 +1382,7 @@ function renderGameBits() {
   document.getElementById("pf-recentgames").innerHTML = recentGames().map(n => `<button type="button" class="gtile" data-pgame="${esc(n)}" aria-pressed="${n === name}">${imgTag(gameImage(n), "") || `<span class="noimg">${esc(n.slice(0, 1))}</span>`}<span>${esc(n)}</span></button>`).join("");
   const exps = ownedExpansions(name);
   pform.exps = pform.exps.filter(x => exps.includes(x));
-  const xs = document.getElementById("pf-expsum"); xs.textContent = !exps.length ? "확장 없음" : pform.exps.length ? `확장 ${pform.exps.length}개` : `확장 고르기 (${exps.length})`;
-  xs.closest("button").disabled = !exps.length; if (!exps.length) document.getElementById("pf-expsec").hidden = true;
+  document.getElementById("pf-expsec").hidden = !exps.length;
   document.getElementById("pf-gthumb").innerHTML = imgTag(gameImage(name), "") || `<span class="noimg">${esc(name.slice(0, 1) || "?")}</span>`;
   const ps = PLAYS.filter(p => p.game === name && p.id !== pform.editId), all = ps.flatMap(p => (p.players || []).map(x => x.score)).filter(v => typeof v === "number");
   const winSc = ps.flatMap(p => { const w = winners(p); return (p.players || []).filter(x => w.has(x.name)).map(x => x.score); });
@@ -1349,17 +1424,15 @@ function openPlayForm(id, presetGame) {
   };
   document.getElementById("playform").reset();
   document.getElementById("pform-title").textContent = p ? "플레이 수정" : "새로운 플레이";
-document.getElementById("pf-expsec").hidden = !p?.expansions?.length;
   document.getElementById("pf-date").value = p?.date ?? TODAY;
   document.getElementById("pf-game").value = p?.game ?? presetGame ?? "";
   document.getElementById("pf-min").value = p?.minutes ?? "";
-  document.getElementById("pf-minq").innerHTML = [-10, 10, 30].map(n => `<button type="button" class="chip fchip" data-pmin="${n}">${n > 0 ? "+" : "−"}${Math.abs(n)}분</button>`).join("");
   document.getElementById("pf-oneline").value = p?.oneline ?? "";
   document.getElementById("pf-review").value = p?.review ?? "";
   document.getElementById("pf-first").checked = !!p?.first;
   document.getElementById("pf-place").value = p?.place ?? "";
   document.getElementById("pf-games").innerHTML = gameNames().map(n => `<option value="${esc(n)}"></option>`).join("");
-  renderPlaces();
+  renderPlaces(); renderDays();
   renderMode(); renderStars(); renderGameBits(); renderCollageEditor();
   document.getElementById("pform").hidden = false;
   document.body.classList.add("noscroll");
@@ -1467,6 +1540,7 @@ document.getElementById("pform").addEventListener("click", e => {
   if (e.target.closest("[data-psolo]")) { pform.players = pform.players.filter(p => p.name === "나"); return renderPlayerRows(); }
   const gm = e.target.closest("[data-pgame]"); if (gm) { document.getElementById("pf-game").value = gm.dataset.pgame; return renderGameBits(); }
   const mi = e.target.closest("[data-pmin]"); if (mi) { const el = document.getElementById("pf-min"); el.value = Math.max(0, (Number(el.value) || 0) + Number(mi.dataset.pmin)); return; }
+  const dy = e.target.closest("[data-pday]"); if (dy) { const t = new Date(TODAY + "T00:00:00"); t.setDate(t.getDate() + Number(dy.dataset.pday)); document.getElementById("pf-date").value = t.toLocaleDateString("sv-SE"); return renderDays(); }
   const pl = e.target.closest("[data-pplace]"); if (pl) { const el = document.getElementById("pf-place"); el.value = el.value === pl.dataset.pplace ? "" : pl.dataset.pplace; return renderPlaces(); }
   const md = e.target.closest("[data-pmode]"); if (md) { pform.mode = md.dataset.pmode; if (pform.mode === "score") pform.result = null; return renderMode(); }
   const rs = e.target.closest("[data-presult]"); if (rs) { pform.result = pform.result === rs.dataset.presult ? null : rs.dataset.presult; return renderMode(); }
@@ -1482,6 +1556,7 @@ document.getElementById("pform").addEventListener("input", e => {
   if (e.target.id === "pf-game") renderGameBits();
   if (e.target.id === "pf-first") pform.firstTouched = true;
   if (e.target.id === "pf-place") renderPlaces();
+  if (e.target.id === "pf-date") renderDays();
   if (e.target.id === "pf-photo") {
     addPhotoFiles([...(e.target.files || [])]);
     e.target.value = "";
