@@ -256,6 +256,16 @@ ol.timeline time { font-family: var(--f-data); font-size: .8rem; color: var(--mu
 .cimgwrap { position: relative; display: block; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: color-mix(in srgb, var(--line) 60%, var(--paper)); }
 .xcount { position: absolute; top: 6px; right: 6px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--good); color: var(--card); font-size: .75rem; font-weight: 700; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--card); }
 .cstat { position: absolute; left: 6px; bottom: 6px; }
+.ctile { position: relative; }
+.xbadge { position: absolute; right: 4px; top: 4px; padding: 1px 6px; border-radius: 999px; background: rgb(0 0 0 / .72); color: #fff; font-size: .68rem; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+.xbadge small { font-size: .62rem; opacity: .8; margin-left: 1px; }
+.cthumbwrap { flex: none; width: auto; aspect-ratio: auto; background: none; overflow: visible; }
+.cthumbwrap .xbadge { right: -6px; top: -6px; font-size: .6rem; padding: 0 5px; }
+.fieldset { padding: 8px 0; }
+.mylist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.mylist li { display: grid; grid-template-columns: 1.4em 1fr auto; gap: 6px; align-items: baseline; }
+.mylist li.xnone { opacity: .45; }
+.foldsec > summary { cursor: pointer; color: var(--accent); font-size: .9rem; padding: 6px 0; }
 /* 카드 높이를 맞추려고 이름·정보는 두 줄로 자르고 배지 줄은 항상 맨 아래에 같은 높이로 */
 .ccard .cname { font-weight: 600; margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; min-height: 2.8em; }
 .ccard .cb { margin-top: auto; min-height: 1.5rem; }
@@ -522,10 +532,23 @@ const OWNED = ["보유", "구매완료"];
 const focusPrice = g => {
   if (!OWNED.includes(g.decision)) return { price: shownPrice(g), label: "한국어판" };
   const xs = g.expansions.filter(x => x.price_krw != null);
-  const plan = xs.filter(x => x.decision === "구매예정");
-  if (plan.length) return { price: plan.reduce((a, x) => a + x.price_krw, 0), label: "확장 구매예정 합계" };
+  const plan = planItems(g);
+  if (plan.length) return { price: plan.some(p => p.price == null) ? null : plan.reduce((a, p) => a + p.price, 0), label: "확장 구매예정 합계" };
   return { price: xs.length ? Math.min(...xs.map(x => x.price_krw)) : null, label: "확장 최저" };
 };
+// 같은 묶음(bundle)으로 사려는 확장은 묶음 가격을 한 번만 센다
+const planItems = g => {
+  const out = [], seen = new Set();
+  for (const x of g.expansions.filter(x => x.decision === "구매예정")) {
+    if (!x.bundle) { out.push({ name: x.name, price: x.price_krw }); continue; }
+    if (seen.has(x.bundle)) continue; seen.add(x.bundle);
+    out.push({ name: x.bundle, price: g.fundings.flatMap(f => f.tiers).find(t => t.name === x.bundle)?.price_krw ?? null });
+  }
+  return out;
+};
+// 확장 개수 배지: 본판을 샀거나 가진 게임만, 보유 + 배송 대기
+const expCount = g => OWNED.includes(g.decision) ? { have: g.expansions.filter(x => x.decision === "보유").length, coming: g.expansions.filter(x => x.decision === "구매완료").length } : null;
+const expBadge = g => { const c = expCount(g); return c && c.have + c.coming ? `<span class="xbadge" title="확장 보유 ${c.have}개${c.coming ? `, 배송 대기 ${c.coming}개` : ""}">확장 ${c.have ? c.have : ""}${c.coming ? `<small>${c.have ? " " : ""}🚚${c.coming}</small>` : ""}</span>` : ""; };
 const priceValue = g => { const { price } = focusPrice(g); return price != null ? won(price) : (g.editions.length || OWNED.includes(g.decision)) ? "가격 미정" : "정발 없음"; };
 const priceText = g => (OWNED.includes(g.decision) ? "확장 " : "") + priceValue(g);
 // 다가오는 한글판 펀딩 일정: { label, days }
@@ -569,10 +592,21 @@ function expRow(g, x) {
     <div class="decide" role="group" aria-label="${esc(x.name)} 분류">${XD.map(d => `<button class="chip xchip" data-xg="${g.id}" data-xn="${esc(x.name)}" data-xd="${d}" aria-pressed="${cur === d}">${d}</button>`).join("")}</div>
   </div>`;
 }
+// 내 확장: 가진 것·오는 것·사려는 것을 한눈에 (구매 옵션과 따로)
+const XMARK = { "보유": ["✓", "보유"], "구매완료": ["🚚", "배송 대기"], "구매예정": ["☆", "사려고 함"] };
+function mineSection(g) {
+  if (!g.expansions.length) return "";
+  const c = expCount(g) ?? { have: 0, coming: 0 };
+  const del = x => (g.orders || []).find(o => !o.received && (o.includes || []).some(n => n.includes(x.name.split(" (")[0])))?.delivery;
+  return `<section>
+    <h3>내 확장 <span class="small">보유 ${c.have}${c.coming ? ` · 배송 대기 ${c.coming}` : ""} / 전체 ${g.expansions.length}</span></h3>
+    <ul class="mylist">${g.expansions.map(x => { const m = XMARK[x.decision]; return `<li class="${m ? "" : "xnone"}"><span class="xm" aria-hidden="true">${m ? m[0] : "·"}</span><span>${esc(x.name)}</span><span class="small nowrap">${m ? m[1] + (x.decision === "구매완료" && del(x) ? ` · ${esc(del(x))}` : "") : "없음"}</span></li>`; }).join("")}</ul>
+  </section>`;
+}
 function expSection(g) {
   if (!g.expansions.length) return "";
   return `<section>
-    <h3>확장 <span class="small hint">눌러서 분류 · 다시 누르면 미분류</span></h3>
+    <h3>구매 옵션 · 확장 <span class="small hint">눌러서 분류 · 다시 누르면 미분류</span></h3>
     <div class="xlist">${g.expansions.map(x => expRow(g, x)).join("")}</div>
   </section>`;
 }
@@ -671,11 +705,11 @@ function detail(g) {
     ${decisionBar(g)}
   </header>
 
-  ${OWNED.includes(g.decision) ? expSection(g) : ""}
+  ${OWNED.includes(g.decision) ? mineSection(g) + (liveFund(g) ? expSection(g) : g.expansions.length ? `<details class="foldsec"><summary>구매 옵션 · 확장 분류 바꾸기</summary>${expSection(g)}</details>` : "") : ""}
 
   ${own || PLAYS.some(p => p.game === g.name_ko) ? statsSection(g) : ""}
 
-  ${!own && g.fundings.length ? `<section><h3>펀딩</h3>${g.fundings.map(fundBlock).join("")}</section>` : ""}
+  ${(!own || liveFund(g)) && g.fundings.length ? `<section><h3>펀딩</h3>${g.fundings.map(fundBlock).join("")}</section>` : ""}
 
   ${g.analysis ? analysisHtml(g.analysis) : `<section>
     <h3>추천 · 비추</h3>
@@ -707,7 +741,7 @@ function detail(g) {
     </table></div>`}
   </section>`}
 
-  ${OWNED.includes(g.decision) ? "" : expSection(g)}
+  ${OWNED.includes(g.decision) ? "" : expSection(g) + (g.expansions.some(x => XMARK[x.decision]) ? mineSection(g) : "")}
 
   ${orders.length || g.plays.length ? `<section>
     <h3>내 구매 · 플레이 기록</h3>
@@ -981,13 +1015,24 @@ const ISORT = {
   name: (a, b) => a.name_ko.localeCompare(b.name_ko, "ko")
 };
 
+// 카드에 보일 정보 고르기 (BG Stats처럼, 기기마다 기억)
+const IFIELDS = [["status", "상태 줄"], ["pill", "분류"], ["dday", "D-day"], ["exp", "확장 개수"], ["weight", "웨이트"], ["players", "인원"], ["time", "시간"], ["plays", "플레이 횟수"], ["rating", "내 별점"], ["suggest", "Claude 제안"]];
+let ifields = new Set(JSON.parse(store.get("i-fields", '["status","pill","dday","exp","suggest"]')));
+const on = k => ifields.has(k);
+const metaLine = g => {
+  const b = g.basic, ps = PLAYS.filter(p => p.game === g.name_ko), rs = ps.map(p => p.rating).filter(Boolean);
+  return [on("weight") && b.weight && `웨이트 ${b.weight}`, on("players") && b.players && `${b.players}명`, on("time") && b.time_min && `${b.time_min}분`,
+    on("plays") && `${ps.length}회 플레이`, on("rating") && (rs.length ? `★ ${Math.round(rs.reduce((a, x) => a + x, 0) / rs.length * 10) / 10}` : g.my_rating ? `★ ${g.my_rating}/10` : null)].filter(Boolean).join(" · ");
+};
 function renderInterest() {
   document.getElementById("interest").innerHTML = `
     <div class="ctools">
       <input id="i-q" type="search" placeholder="관심 게임 검색" value="${esc(istate.q)}" aria-label="관심 게임 검색">
       <div class="seg" role="group" aria-label="보기 방식">${[["list", "리스트"], ["card", "카드"], ["tile", "격자"]].map(([v, t]) => `<button class="chip" data-iview="${v}" aria-pressed="${istate.view === v}">${t}</button>`).join("")}</div>
+      <button class="chip" data-ifset aria-expanded="false">⚙ 표시 정보</button>
       <select id="i-sort" aria-label="정렬">${[["deadline", "날짜 가까운순 (마감·도착)"], ["updated", "최근 업데이트순"], ["price", "가격 낮은순"], ["priceDesc", "가격 높은순"], ["name", "이름순"]].map(([v, t]) => `<option value="${v}"${istate.sort === v ? " selected" : ""}>${t}</option>`).join("")}</select>
     </div>
+    <div id="i-fields" class="ctools fieldset" hidden>${IFIELDS.map(([k, t]) => `<button class="chip fchip" data-ifield="${k}" aria-pressed="${on(k)}">${t}</button>`).join("")}</div>
     <div id="i-body" class="stages"></div>`;
   renderInterestBody();
 }
@@ -995,11 +1040,14 @@ function renderInterestBody() {
   const nz = t => (t ?? "").toLowerCase().replace(/\s+/g, "");
   const q = nz(istate.q);
   const items = GAMES.filter(g => !q || nz(g.name_ko).includes(q) || nz(g.name_en).includes(q) || g.expansions.some(x => nz(x.name).includes(q))).sort(ISORT[istate.sort] || ISORT.deadline);
+  const sugg = g => on("suggest") && g.decision === "미분류" && g.suggestion ? `<span class="small">Claude 제안: ${esc(g.suggestion)}</span>` : "";
+  const info = g => `${on("status") ? `<span class="small cline">${esc(statusLine(g))}</span>` : ""}${metaLine(g) ? `<span class="small">${esc(metaLine(g))}</span>` : ""}${sugg(g)}`;
+  const badges = g => `${on("dday") ? ddayPill(g, "cstat") : ""}${on("exp") ? expBadge(g) : ""}`;
   const row = g => istate.view === "tile"
-    ? `<button class="ctile" data-open="${g.id}" aria-label="${esc(g.name_ko)}" title="${esc(g.name_ko)}">${thumb(g, "timg")}</button>`
+    ? `<button class="ctile" data-open="${g.id}" aria-label="${esc(g.name_ko)}" title="${esc(g.name_ko)}">${thumb(g, "timg")}${badges(g)}</button>`
     : istate.view === "card"
-    ? `<button class="ccard" data-open="${g.id}"><span class="cimgwrap">${thumb(g, "cimg")}${ddayPill(g, "cstat")}</span><span class="cname">${esc(g.name_ko)}</span><span class="small cline">${esc(statusLine(g))}</span><span class="cb">${pill(g.decision)}</span></button>`
-    : `<button class="crow" data-open="${g.id}">${thumb(g, "cthumb")}<span class="cmain"><span class="cname">${esc(g.name_ko)}</span><span class="small">${esc(statusLine(g))}</span>${g.decision === "미분류" && g.suggestion ? `<span class="small">Claude 제안: ${esc(g.suggestion)}</span>` : ""}</span><span class="cb">${ddayPill(g)}${pill(g.decision)}</span></button>`;
+    ? `<button class="ccard" data-open="${g.id}"><span class="cimgwrap">${thumb(g, "cimg")}${badges(g)}</span><span class="cname">${esc(g.name_ko)}</span>${info(g)}<span class="cb">${on("pill") ? pill(g.decision) : ""}</span></button>`
+    : `<button class="crow" data-open="${g.id}"><span class="cimgwrap cthumbwrap">${thumb(g, "cthumb")}${on("exp") ? expBadge(g) : ""}</span><span class="cmain"><span class="cname">${esc(g.name_ko)}</span>${info(g)}</span><span class="cb">${on("dday") ? ddayPill(g) : ""}${on("pill") ? pill(g.decision) : ""}</span></button>`;
   const html = STAGES.map(([key, title, desc, folded]) => {
     const list = items.filter(g => stageOf(g) === key);
     if (!list.length) return "";
@@ -1012,6 +1060,8 @@ function renderInterestBody() {
   document.getElementById("i-body").innerHTML = html || `<p class="none">${q ? "검색 결과가 없어요." : "관심 게임이 없어요. Claude에게 게임 이름을 알려주면 조사해서 추가해요."}</p>`;
 }
 document.getElementById("interest").addEventListener("click", e => {
+  if (e.target.closest("[data-ifset]")) { const p = document.getElementById("i-fields"), b = e.target.closest("[data-ifset]"); p.hidden = !p.hidden; b.setAttribute("aria-expanded", !p.hidden); return; }
+  const fb = e.target.closest("[data-ifield]"); if (fb) { const k = fb.dataset.ifield; ifields.has(k) ? ifields.delete(k) : ifields.add(k); store.set("i-fields", JSON.stringify([...ifields])); fb.setAttribute("aria-pressed", ifields.has(k)); return renderInterestBody(); }
   const v = e.target.closest("[data-iview]"); if (v) { istate.view = v.dataset.iview; store.set("i-view", istate.view); renderInterest(); }
 });
 document.getElementById("interest").addEventListener("change", e => {
@@ -1406,7 +1456,7 @@ function renderMoney() {
   const planned = [];
   for (const g of GAMES) {
     if (g.decision === "구매예정") planned.push({ g, type: "본판", name: g.name_ko, price: shownPrice(g) });
-    for (const x of g.expansions) if (x.decision === "구매예정") planned.push({ g, type: "확장", name: `${g.name_ko} · ${x.name}`, price: x.price_krw });
+    for (const p of planItems(g)) planned.push({ g, type: "확장", name: `${g.name_ko} · ${p.name}`, price: p.price });
   }
   const plannedSum = planned.reduce((a, p) => a + (p.price || 0), 0);
   const plannedUnknown = planned.filter(p => p.price == null).length;
