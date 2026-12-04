@@ -331,7 +331,8 @@ ul.reasons.detailed { gap: 10px; }
 .tip strong { color: var(--accent); margin-right: 6px; }
 .dhero { width: 132px; aspect-ratio: 1; object-fit: contain; border-radius: 10px; background: var(--paper); flex: none; }
 .d-top { display: flex; gap: 14px; align-items: flex-start; }
-.d-id { display: grid; gap: 4px; min-width: 0; align-content: start; padding-top: 44px; }
+.d-id { display: grid; gap: 3px; min-width: 0; align-content: start; padding-top: 40px; }
+.dfacts { margin: 0; font-size: .82rem; color: var(--muted); line-height: 1.45; }
 .d-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .d-acts .chip { font-size: .82rem; padding: 6px 12px; }
 @media (max-width: 400px) { .dhero { width: 112px; } }
@@ -708,10 +709,10 @@ function detail(g) {
       <div class="d-id">
         <h2>${esc(g.name_ko)}</h2>
         <span class="en">${esc(g.name_en)}${b.year ? ` · ${b.year}` : ""}</span>
+        <p class="facts dfacts">${facts.map(esc).join(" · ")}</p>
         <div class="d-acts"><button class="chip primary" data-pnew="${esc(g.name_ko)}">+ 플레이 기록</button><button class="chip refresh" data-refresh="${g.id}">정보 업데이트</button></div>
       </div>
     </div>
-    <p class="facts">${facts.map(esc).join(" · ")}</p>
     ${own ? "" : `<p class="price-line">${focusPrice(g).label} <strong>${priceValue(g)}</strong>${OWNED.includes(g.decision) ? "" : (() => { const e = g.editions.find(e => e.price_krw === shownPrice(g) && e.price_krw != null); return e ? ` <span class="small">${esc(e.name)}${e.checked ? ` · ${e.checked} 확인` : ""}</span>` : ""; })()}</p>`}
     ${b.mechanics.length ? `<div class="tags">${b.mechanics.map(m => `<span class="tag">${esc(m)}</span>`).join("")}</div>` : ""}
     ${ownedLine(g) ? `<p class="small owned-line">${esc(ownedLine(g))}</p>` : ""}
