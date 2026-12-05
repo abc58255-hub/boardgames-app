@@ -322,6 +322,43 @@ details.stage[open] > summary.stage-h::before { content: "▾"; }
 .stage-ship .stage-t { color: var(--accent); }
 .noimg { display: grid; place-items: center; font-weight: 700; color: var(--muted); background: var(--paper); }
 .owned-line { margin: 2px 0 0; }
+.ai { display: grid; gap: 10px; }
+.ai-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: space-between; }
+.ai-head h3 { margin: 0; }
+.ai:not([data-v="cmp"]) .ai-cmp, .ai:not([data-v="claude"]) .ai-claude, .ai:not([data-v="gemini"]) .ai-gemini { display: none; }
+.ai-claude > section:first-child, .ai-gemini > section:first-child { padding-top: 0; border-top: 0; }
+.ai-claude > section:first-child > h3, .ai-gemini > section:first-child > h3 { display: none; }
+.ai-cmp { display: grid; gap: 8px; }
+.aih { margin: 10px 0 2px; font-size: .9rem; }
+.aitag { display: inline-block; font-family: var(--f-data); font-size: .7rem; font-weight: 600; line-height: 1; padding: 3px 5px; border-radius: 4px; vertical-align: 1px; flex: none; }
+.aitag.cl { background: var(--accent-soft); color: var(--accent); }
+.aitag.gm { background: var(--own-bg); color: var(--own); }
+.aitag.both { background: var(--good-bg); color: var(--good); }
+.vs { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
+.vcard { border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; align-content: start; }
+.vcard.cl { background: var(--accent-soft); } .vcard.gm { background: var(--own-bg); }
+.vcard b { font-size: .85rem; } .vcard.cl b { color: var(--accent); } .vcard.gm b { color: var(--own); }
+.vcard .pill { justify-self: start; }
+.vcard p { margin: 0; line-height: 1.65; font-size: .9rem; }
+.cfit { display: grid; gap: 6px; }
+.crow { display: grid; grid-template-columns: minmax(5em, 1fr) auto; gap: 2px 10px; align-items: center; }
+.crow.split { background: var(--warn-bg); border-radius: 8px; padding: 6px 8px; margin: 0 -8px; }
+.splitb { font-size: .7rem; font-weight: 600; color: var(--warn); white-space: nowrap; }
+.cbars { display: grid; grid-template-columns: auto 1.4em auto 1.4em; gap: 4px 6px; align-items: center; }
+.mbar { display: grid; grid-template-columns: repeat(5, 12px); gap: 2px; }
+.mbar i { height: 7px; border-radius: 2px; background: var(--line); }
+.mbar.cl i.on { background: var(--accent); } .mbar.gm i.on { background: var(--own); }
+.cnote { grid-column: 1 / -1; margin: 2px 0 0; line-height: 1.7; }
+.dlist { display: grid; gap: 8px; }
+.dcard { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; }
+.dcard p { margin: 0; font-size: .9rem; line-height: 1.6; }
+.dnote { color: var(--ink); opacity: .85; }
+.tlist { margin: 0; padding-left: 18px; display: grid; gap: 3px; font-size: .9rem; }
+.ilist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: .9rem; }
+.ilist li { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: baseline; }
+.vf { font-size: .72rem; color: var(--muted); white-space: nowrap; } .vf.ok { color: var(--good); }
+.pcmp { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.pch { display: block; font-size: .8rem; font-weight: 600; margin-bottom: 3px; }
 .fit-sum { margin: 0 0 14px; line-height: 1.7; }
 .fitgrid { display: grid; gap: 10px; }
 .fitrow { display: grid; grid-template-columns: 6.5em 1fr auto; gap: 2px 10px; align-items: center; }
@@ -864,7 +901,7 @@ function analysisHtml(a) {
   const item = (cls, mark) => x => `<li><span class="mk ${cls}" aria-hidden="true">${mark}</span><span><strong>${esc(x.title)}</strong><span class="xdetail">${esc(x.detail)}</span></span></li>`;
   return `<section>
     <h3>나와의 궁합</h3>
-    <p class="fit-sum">${esc(a.summary)}</p>
+    ${a.summary ? `<p class="fit-sum">${esc(a.summary)}</p>` : ""}
     <div class="fitgrid">${(a.fit || []).map(f => `<div class="fitrow">
       <span class="fk">${esc(f.axis)}</span>
       <span class="fbar" role="img" aria-label="${esc(f.axis)} ${f.score}점 / 5점">${[1, 2, 3, 4, 5].map(n => `<i class="${n <= f.score ? "on s" + f.score : ""}"></i>`).join("")}</span>
@@ -885,6 +922,52 @@ function analysisHtml(a) {
     ${a.buy_tip ? `<p class="tip"><strong>구매 팁</strong> ${esc(a.buy_tip)}</p>` : ""}
   </section>` : ""}`;
 }
+
+// ---- 두 AI 분석: 비교 / Claude / Gemini ----
+const AIV = [["cmp", "비교"], ["claude", "Claude"], ["gemini", "Gemini"]];
+const aiTag = w => w === "gemini" ? `<span class="aitag gm">G</span>` : w === "both" ? `<span class="aitag both">둘 다</span>` : `<span class="aitag cl">C</span>`;
+const miniBar = (s, who) => `<span class="mbar ${who}" role="img" aria-label="${who === "gm" ? "Gemini" : "Claude"} ${s ?? "없음"}점">${[1, 2, 3, 4, 5].map(n => `<i class="${s && n <= s ? "on" : ""}"></i>`).join("")}</span><span class="fs">${s ?? "–"}</span>`;
+function compareHtml(c, m, x) {
+  const fc = new Map((c?.fit || []).map(f => [f.axis, f])), fm = new Map((m.fit || []).map(f => [f.axis, f]));
+  const axes = [...new Set([...fc.keys(), ...fm.keys()])];
+  const titles = (list) => `<ul class="tlist">${(list || []).map(p => `<li>${esc(p.title)}</li>`).join("") || "<li class=none>없음</li>"}</ul>`;
+  return `
+  <div class="vs">
+    <div class="vcard cl"><b>Claude</b>${c?.verdict ? `<span class="pill">${esc(c.verdict)}</span>` : ""}<p>${esc(c?.summary || "—")}</p></div>
+    <div class="vcard gm"><b>Gemini</b>${m.verdict ? `<span class="pill">${esc(m.verdict)}</span>` : ""}<p>${esc(m.summary || "요약 없음")}</p></div>
+  </div>
+  ${fm.size ? `<h4 class="aih">점수 비교</h4><div class="cfit">${axes.map(a => {
+    const p = fc.get(a), q = fm.get(a), split = p && q && Math.abs(p.score - q.score) >= 2;
+    return `<div class="crow${split ? " split" : ""}"><span class="fk">${esc(a)}${split ? ` <span class="splitb">의견 갈림</span>` : ""}</span>
+      <span class="cbars">${miniBar(p?.score, "cl")}${miniBar(q?.score, "gm")}</span>
+      ${split ? `<p class="small cnote">${aiTag("claude")} ${esc(p.note)}<br>${aiTag("gemini")} ${esc(q.note)}</p>` : ""}</div>`;
+  }).join("")}</div>` : `<p class="small">Gemini 점수는 아직 없어요.</p>`}
+  ${x.disputes?.length ? `<h4 class="aih">의견이 다른 점</h4><div class="dlist">${x.disputes.map(d => `<div class="dcard"><b>${esc(d.topic)}</b>
+    <p>${aiTag("claude")} ${esc(d.claude)}</p><p>${aiTag("gemini")} ${esc(d.gemini)}</p>${d.note ? `<p class="small dnote">정리: ${esc(d.note)}</p>` : ""}</div>`).join("")}</div>` : ""}
+  ${x.agree?.length ? `<h4 class="aih">둘 다 짚은 점</h4><ul class="tlist">${x.agree.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
+  ${x.new_info?.length ? `<h4 class="aih">한쪽만 찾은 정보</h4><ul class="ilist">${x.new_info.map(i => `<li>${aiTag(i.from)}<span>${esc(i.text)}</span><span class="vf ${i.verified ? "ok" : ""}">${i.verified ? "확인됨" : "미확인"}</span></li>`).join("")}</ul>` : ""}
+  <h4 class="aih">장점 · 단점 제목만</h4>
+  <div class="pcmp">
+    <div><span class="pch">${aiTag("claude")} 장점</span>${titles(c?.pros)}</div><div><span class="pch">${aiTag("gemini")} 장점</span>${titles(m.pros)}</div>
+    <div><span class="pch">${aiTag("claude")} 단점</span>${titles(c?.cons)}</div><div><span class="pch">${aiTag("gemini")} 단점</span>${titles(m.cons)}</div>
+  </div>`;
+}
+function aiSection(g) {
+  const c = g.analysis, m = g.analysis_gemini;
+  if (!m) return c ? analysisHtml(c) : "";
+  const v = store.get("ai-view", "cmp");
+  return `<section class="ai" data-v="${v}">
+    <div class="ai-head"><h3>두 AI의 분석</h3><div class="mseg" role="group" aria-label="분석 보기">${AIV.map(([k, t]) => `<button type="button" data-aiv="${k}" aria-pressed="${k === v}">${t}</button>`).join("")}</div></div>
+    <div class="ai-cmp">${compareHtml(c && { ...c, verdict: c.verdict || g.suggestion }, m, g.compare || {})}${g.compare?.checked ? `<p class="small">대조 ${esc(g.compare.checked)} · Gemini 조사 ${esc(m.checked || "")}</p>` : ""}</div>
+    <div class="ai-claude">${c ? analysisHtml(c) : `<p class="none">없음</p>`}</div>
+    <div class="ai-gemini">${analysisHtml(m)}</div>
+  </section>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-aiv]"); if (!b) return;
+  const box = b.closest(".ai"); box.dataset.v = b.dataset.aiv; store.set("ai-view", b.dataset.aiv);
+  box.querySelectorAll("[data-aiv]").forEach(x => x.setAttribute("aria-pressed", x === b));
+});
 
 function reasonCol(title, cls, mark, list) {
   return `<div class="pc pc-${cls}"><h3>${title}</h3>${list.length
@@ -962,7 +1045,7 @@ function detail(g) {
 
   ${(!own || liveFund(g)) && g.fundings.length ? `<section><h3>펀딩</h3>${g.fundings.map(fundBlock).join("")}</section>` : ""}
 
-  ${g.analysis ? analysisHtml(g.analysis) : `<section>
+  ${g.analysis || g.analysis_gemini ? aiSection(g) : `<section>
     <h3>추천 · 비추</h3>
     <div class="proscons">
       ${reasonCol("추천 이유", "g", "+", g.reasons.filter(r => r.good))}
@@ -982,14 +1065,11 @@ function detail(g) {
 
   ${own ? "" : `<section>
     <h3>본판 · 한국 정발판</h3>
-    ${!g.editions.length ? `<p class="none">한국 정발판이 없습니다.</p>` : `<div class="tablebox"><table>
-      <thead><tr><th>판본</th><th>판단</th><th>가격</th><th>구매처</th><th>상태</th><th>확인일</th></tr></thead>
-      <tbody>${g.editions.map(e => `<tr>
-        <td>${esc(e.name)}${e.exclusive_contents.length ? `<div class="excl">한정: ${esc(e.exclusive_contents.join(", "))}</div>` : ""}</td>
-        <td>${pill(e.decision)}</td>
-        <td class="num">${won(e.price_krw)}</td><td>${esc(e.where ?? "—")}</td><td>${esc(e.availability ?? "—")}</td><td class="num">${e.checked ?? "—"}</td>
-      </tr>`).join("")}</tbody>
-    </table></div>`}
+    ${!g.editions.length ? `<p class="none">한국 정발판이 없습니다.</p>` : `<div class="orows">${g.editions.map(e => `<div class="orow">
+        <div class="orow-h"><b>${esc(e.name)}</b><span class="price nowrap">${won(e.price_krw)}</span></div>
+        <div class="small">${e.decision ? pill(e.decision) + " " : ""}${esc([e.where, e.availability].filter(Boolean).join(" · "))}${e.checked ? ` · 확인 ${esc(e.checked)}` : ""}</div>
+        ${e.exclusive_contents.length ? `<div class="excl">한정: ${esc(e.exclusive_contents.join(", "))}</div>` : ""}
+      </div>`).join("")}</div>`}
   </section>`}
 
   ${OWNED.includes(g.decision) ? "" : expSection(g) + (g.expansions.some(x => XMARK[x.decision]) ? mineSection(g) : "")}
