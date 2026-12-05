@@ -371,6 +371,15 @@ div.crow.addp { display: flex; gap: 12px; align-items: center; padding: 8px 12px
 .addspin.late::after { animation: none; border-color: var(--warn); }
 .stage-adding .stage-t { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .addspin::after { animation: none; } }
+.rec { display: inline-block; justify-self: start; font-size: .78rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.rec.r5 { background: var(--good); color: var(--card); } .rec.r4 { background: var(--good-bg); color: var(--good); }
+.rec.r3 { background: var(--warn-bg); color: var(--warn); } .rec.r2 { background: var(--paper); color: var(--muted); border: 1px solid var(--line); }
+.rec.r1 { background: var(--bad-bg); color: var(--bad); }
+.recbox { display: grid; gap: 4px; margin: 0 0 10px; }
+.recbox > span:not(.rec) { line-height: 1.6; }
+.vcard .rec { border: 1px solid currentColor; }
+.recwhen { font-size: .85rem; line-height: 1.6; }
+.recwhen b { font-size: .75rem; color: var(--warn); margin-right: 4px; }
 .fit-sum { margin: 0 0 14px; line-height: 1.7; }
 .fitgrid { display: grid; gap: 10px; }
 .fitrow { display: grid; grid-template-columns: 6.5em 1fr auto; gap: 2px 10px; align-items: center; }
@@ -909,10 +918,14 @@ function expSection(g) {
 }
 
 // 나와의 궁합: 한 줄 결론, 항목별 점수(1~5), 장단점 자세히, 비교, 구매 팁
+const REC = { "강력 추천": "r5", "추천": "r4", "조건부 추천": "r3", "보류": "r2", "비추천": "r1" };
+const recBadge = r => r?.level ? `<span class="rec ${REC[r.level] || "r2"}">${esc(r.level)}</span>` : "";
+const recHtml = r => r?.level ? `<div class="recbox">${recBadge(r)}${r.why ? `<span>${esc(r.why)}</span>` : ""}${r.when ? `<span class="recwhen"><b>조건</b> ${esc(r.when)}</span>` : ""}</div>` : "";
 function analysisHtml(a) {
   const item = (cls, mark) => x => `<li><span class="mk ${cls}" aria-hidden="true">${mark}</span><span><strong>${esc(x.title)}</strong><span class="xdetail">${esc(x.detail)}</span></span></li>`;
   return `<section>
     <h3>나와의 궁합</h3>
+    ${recHtml(a.rec)}
     ${a.summary ? `<p class="fit-sum">${esc(a.summary)}</p>` : ""}
     <div class="fitgrid">${(a.fit || []).map(f => `<div class="fitrow">
       <span class="fk">${esc(f.axis)}</span>
@@ -945,8 +958,8 @@ function compareHtml(c, m, x) {
   const titles = (list) => `<ul class="tlist">${(list || []).map(p => `<li>${esc(p.title)}</li>`).join("") || "<li class=none>없음</li>"}</ul>`;
   return `
   <div class="vs">
-    <div class="vcard cl"><b>Claude</b>${c?.verdict ? `<span class="pill">${esc(c.verdict)}</span>` : ""}<p>${esc(c?.summary || "—")}</p></div>
-    <div class="vcard gm"><b>Gemini</b>${m.verdict ? `<span class="pill">${esc(m.verdict)}</span>` : ""}<p>${esc(m.summary || "요약 없음")}</p></div>
+    <div class="vcard cl"><b>Claude</b>${c?.rec?.level ? recBadge(c.rec) : c?.verdict ? `<span class="pill">${esc(c.verdict)}</span>` : ""}${c?.rec?.when ? `<span class="recwhen"><b>조건</b> ${esc(c.rec.when)}</span>` : ""}<p>${esc(c?.summary || "—")}</p></div>
+    <div class="vcard gm"><b>Gemini</b>${m.rec?.level ? recBadge(m.rec) : m.verdict ? `<span class="pill">${esc(m.verdict)}</span>` : `<span class="small">추천 정도 없음</span>`}${m.rec?.when ? `<span class="recwhen"><b>조건</b> ${esc(m.rec.when)}</span>` : ""}<p>${esc(m.summary || "요약 없음")}</p></div>
   </div>
   ${fm.size ? `<h4 class="aih">점수 비교</h4><div class="cfit">${axes.map(a => {
     const p = fc.get(a), q = fm.get(a), split = p && q && Math.abs(p.score - q.score) >= 2;
@@ -1444,7 +1457,7 @@ function renderInterestBody() {
   const nz = t => (t ?? "").toLowerCase().replace(/\s+/g, "");
   const q = nz(istate.q);
   const items = GAMES.filter(inScope).filter(g => !q || nz(g.name_ko).includes(q) || nz(g.name_en).includes(q) || g.expansions.some(x => nz(x.name).includes(q))).sort(ISORT[istate.sort] || ISORT.deadline);
-  const sugg = g => on("suggest") && g.decision === "미분류" && g.suggestion ? `<span class="small">Claude 제안: ${esc(g.suggestion)}</span>` : "";
+  const sugg = g => on("suggest") && g.decision === "미분류" && (g.analysis?.rec?.level || g.suggestion) ? `<span class="small">Claude ${g.analysis?.rec?.level ? esc(g.analysis.rec.level) : `제안: ${esc(g.suggestion)}`}${g.analysis_gemini?.rec?.level ? ` · Gemini ${esc(g.analysis_gemini.rec.level)}` : ""}</span>` : "";
   const ownLine = g => { const ps = PLAYS.filter(p => p.game === g.name_ko).sort((a, b) => b.date.localeCompare(a.date)); return ps.length ? `${ps.length}회 플레이 · 마지막 ${ps[0].date}` : "아직 플레이 기록 없음"; };
   const info = g => `${on("status") ? `<span class="small cline">${esc(iscope === "owned" && scopeStage(g) === "own" && !liveFund(g) ? ownLine(g) : statusLine(g))}</span>` : ""}${metaLine(g) ? `<span class="small">${esc(metaLine(g))}</span>` : ""}${sugg(g)}`;
   // 본판은 가졌고 확장을 사는 중(구매예정·배송 대기)이면 D-day처럼 '확장 구매'
