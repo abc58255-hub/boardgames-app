@@ -242,6 +242,7 @@ ol.timeline time { font-family: var(--f-data); font-size: .8rem; color: var(--mu
 .xchip { font-size: .8rem; padding: 4px 10px; }
 .hint { font-weight: 400; margin-left: 6px; }
 #tokenbox { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 15; }
+.toastbtn { margin-left: 8px; font: inherit; font-weight: 600; color: var(--paper); background: none; border: 1px solid currentColor; border-radius: 999px; padding: 2px 10px; cursor: pointer; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 10px; width: max-content; max-width: min(92vw, 520px); font-size: .9rem; z-index: 20; margin: 0; }
 .owned { display: grid; gap: 12px; }
 .ctools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -1165,10 +1166,12 @@ function decisionBar(g) {
 const b64decode = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g, "")), c => c.charCodeAt(0)));
 const b64encode = t => { let bin = ""; for (const x of new TextEncoder().encode(t)) bin += String.fromCharCode(x); return btoa(bin); };
 let toastTimer;
-const say = msg => {
+// openId가 있으면 "보기" 버튼을 붙여 그 게임 상세를 열 수 있게 한다
+const say = (msg, openId) => {
   const el = document.getElementById("status"); if (el) el.textContent = msg;
   const t = document.getElementById("toast"); t.textContent = msg; t.hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 7000);
+  if (openId) t.insertAdjacentHTML("beforeend", ` <button class="toastbtn" data-open="${esc(openId)}">보기</button>`);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, openId ? 20000 : 7000);
 };
 
 // apply(g) 는 저장소에서 막 읽은 게임을 고치고 타임라인 문구를 돌려준다. 바뀐 게 없으면 null.
@@ -1525,9 +1528,36 @@ async function sendRequest(req, dupe, okMsg) {
   say("요청 보내는 중…");
   try {
     await editRequests(d => { if (d.some(x => x.status !== "완료" && x.status !== "실패" && dupe(x))) return "이미 요청해 둔 게임이에요."; d.push(req); }, `요청: ${req.type} ${req.name ?? req.game_id}`);
-    route(); say(okMsg);
+    route(); say(okMsg); watchReqs();
   } catch (err) { say(err.message); }
 }
+// 진행 중인 요청이 있으면 20초마다 requests.json을 다시 읽어, 끝나면 새로고침 없이 알려준다
+let reqTimer = null;
+const reqBusy = () => REQS.some(r => r.status === "대기" || r.status === "조사 중");
+function watchReqs() {
+  clearTimeout(reqTimer);
+  if (reqBusy() && !document.hidden && getToken()) reqTimer = setTimeout(pollReqs, 20000);
+}
+async function pollReqs() {
+  clearTimeout(reqTimer);
+  try {
+    const r = await ghRaw("requests.json"); if (!r.ok) return;
+    const next = await r.json(), prev = new Map(REQS.map(x => [x.id, x.status]));
+    const ended = next.filter(x => prev.has(x.id) && prev.get(x.id) !== x.status && (x.status === "완료" || x.status === "실패"));
+    REQS = next;
+    if (ended.some(x => x.status === "완료")) { const g = await ghRaw("games.json"); if (g.ok) GAMES = await g.json(); }
+    // 검색창 입력이 끊기지 않게 목록 본문만 다시 그린다
+    if (!document.getElementById("interest").hidden) renderInterestBody();
+    if (drawerOpen && ended.some(x => x.status === "완료" && x.game_id === selected)) renderDrawer();
+    for (const x of ended) {
+      const n = reqName(x), gname = GAMES.find(g => g.id === x.game_id)?.name_ko ?? n;
+      if (x.status === "실패") say(`'${n}' ${x.type === "update" ? "정보 업데이트" : "추가"} 실패: ${x.note ?? ""}`);
+      else if (x.type === "update") say(`'${gname}' 정보 업데이트 끝: ${x.note ?? ""}`, x.game_id);
+      else say(x.note === "이미 있음" ? `'${gname}'은 이미 정리함에 있어요.` : `'${gname}' 추가됐어요.`, x.game_id);
+    }
+  } catch {} finally { watchReqs(); }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && reqBusy()) pollReqs(); });
 const newReq = o => ({ id: Date.now().toString(36), status: "대기", requested_at: new Date().toISOString(), ...o });
 function requestAdd(name, owned) {
   istate.q = "";
@@ -2294,7 +2324,7 @@ async function loadAll() {
     if (!r.ok) throw new Error(r.status);
     GAMES = await r.json();
     const [c, p, q] = await Promise.all(["collection.json", "plays.json", "requests.json"].map(f => ghRaw(f).then(x => x.ok ? x.json() : null).catch(() => null)));
-    COLL = c; PLAYS = Array.isArray(p) ? p : []; REQS = Array.isArray(q) ? q : [];
+    COLL = c; PLAYS = Array.isArray(p) ? p : []; REQS = Array.isArray(q) ? q : []; watchReqs();
     selected = GAMES[0]?.id ?? null;
     route();
   } catch (err) { showGate(`데이터를 불러오지 못했어요 (${err.message}). 잠시 뒤 새로고침해 주세요.`); }
