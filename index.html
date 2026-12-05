@@ -341,8 +341,8 @@ details.stage[open] > summary.stage-h::before { content: "▾"; }
 .vcard .pill { justify-self: start; }
 .vcard p { margin: 0; line-height: 1.65; font-size: .9rem; }
 .cfit { display: grid; gap: 6px; }
-.crow { display: grid; grid-template-columns: minmax(5em, 1fr) auto; gap: 2px 10px; align-items: center; }
-.crow.split { background: var(--warn-bg); border-radius: 8px; padding: 6px 8px; margin: 0 -8px; }
+.afrow { display: grid; grid-template-columns: minmax(5em, 1fr) auto; gap: 2px 10px; align-items: center; }
+.afrow.split { background: var(--warn-bg); border-radius: 8px; padding: 6px 8px; margin: 0 -8px; }
 .splitb { font-size: .7rem; font-weight: 600; color: var(--warn); white-space: nowrap; }
 .cbars { display: grid; grid-template-columns: auto 1.4em auto 1.4em; gap: 4px 6px; align-items: center; }
 .mbar { display: grid; grid-template-columns: repeat(5, 12px); gap: 2px; }
@@ -359,6 +359,18 @@ details.stage[open] > summary.stage-h::before { content: "▾"; }
 .vf { font-size: .72rem; color: var(--muted); white-space: nowrap; } .vf.ok { color: var(--good); }
 .pcmp { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
 .pch { display: block; font-size: .8rem; font-weight: 600; margin-bottom: 3px; }
+.addrow { display: flex; gap: 12px; align-items: center; width: 100%; padding: 8px 12px; border: 1px dashed var(--accent); border-radius: 10px; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.addrow:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.addrow .addplus { width: 44px; height: 44px; border-radius: 6px; flex: none; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-size: 1.4rem; font-weight: 500; }
+.addrow .cname { font-weight: 600; }
+.addrow .cname q { quotes: "‘" "’"; }
+div.crow.addp { display: flex; gap: 12px; align-items: center; padding: 8px 12px; }
+.addp .cmain { flex: 1; min-width: 0; }
+.addspin { display: block; position: relative; }
+.addspin::after { content: ""; position: absolute; inset: 12px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin 1s linear infinite; }
+.addspin.late::after { animation: none; border-color: var(--warn); }
+.stage-adding .stage-t { color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .addspin::after { animation: none; } }
 .fit-sum { margin: 0 0 14px; line-height: 1.7; }
 .fitgrid { display: grid; gap: 10px; }
 .fitrow { display: grid; grid-template-columns: 6.5em 1fr auto; gap: 2px 10px; align-items: center; }
@@ -938,7 +950,7 @@ function compareHtml(c, m, x) {
   </div>
   ${fm.size ? `<h4 class="aih">점수 비교</h4><div class="cfit">${axes.map(a => {
     const p = fc.get(a), q = fm.get(a), split = p && q && Math.abs(p.score - q.score) >= 2;
-    return `<div class="crow${split ? " split" : ""}"><span class="fk">${esc(a)}${split ? ` <span class="splitb">의견 갈림</span>` : ""}</span>
+    return `<div class="afrow${split ? " split" : ""}"><span class="fk">${esc(a)}${split ? ` <span class="splitb">의견 갈림</span>` : ""}</span>
       <span class="cbars">${miniBar(p?.score, "cl")}${miniBar(q?.score, "gm")}</span>
       ${split ? `<p class="small cnote">${aiTag("claude")} ${esc(p.note)}<br>${aiTag("gemini")} ${esc(q.note)}</p>` : ""}</div>`;
   }).join("")}</div>` : `<p class="small">Gemini 점수는 아직 없어요.</p>`}
@@ -1456,7 +1468,10 @@ function renderInterestBody() {
       ? `<details class="stage stage-${key}"><summary class="stage-h">${head}</summary>${inner}</details>`
       : `<section class="stage stage-${key}"><h2 class="stage-h">${head}</h2>${inner}</section>`;
   }).join("");
-  document.getElementById("i-body").innerHTML = html || `<p class="none">${q ? "검색 결과가 없어요." : iscope === "owned" ? "보유 게임이 없어요. Claude에게 게임 이름을 알려주면 보유로 추가해요." : "관심 게임이 없어요. Claude에게 게임 이름을 알려주면 조사해서 추가해요."}</p>`;
+  // 검색어와 이름이 똑같은 게임이 없으면 맨 위에 "조사해서 추가" 줄
+  const raw = istate.q.trim(), exact = q && GAMES.some(g => nz(g.name_ko) === q || nz(g.name_en) === q);
+  const addRow = raw && !exact ? `<button class="addrow" data-addgame="${esc(raw)}"><span class="addplus" aria-hidden="true">+</span><span class="cmain"><span class="cname"><q>${esc(raw)}</q> ${iscope === "owned" ? "보유 게임으로 추가" : "조사해서 추가"}</span><span class="small">Claude 조사 · 5분 안팎</span></span></button>` : "";
+  document.getElementById("i-body").innerHTML = addRow + (q ? "" : pendingHtml()) + html || `<p class="none">${q ? "검색 결과가 없어요." : iscope === "owned" ? "보유 게임이 없어요. Claude에게 게임 이름을 알려주면 보유로 추가해요." : "관심 게임이 없어요. Claude에게 게임 이름을 알려주면 조사해서 추가해요."}</p>`;
 }
 document.getElementById("interest").addEventListener("click", e => {
   if (e.target.closest("[data-ifset]")) { const p = document.getElementById("i-fields"), b = e.target.closest("[data-ifset]"); p.hidden = !p.hidden; b.setAttribute("aria-expanded", !p.hidden); return; }
@@ -1469,6 +1484,46 @@ document.getElementById("interest").addEventListener("change", e => {
 });
 document.getElementById("interest").addEventListener("input", e => {
   if (e.target.id === "i-q") { istate.q = e.target.value; renderInterestBody(); }
+});
+
+// ---- 게임 추가: 검색창에 쓴 이름을 Actions(add.yml)로 보내 Claude가 조사해서 games.json에 넣는다 ----
+const nzName = t => (t ?? "").toLowerCase().replace(/\s+/g, "");
+const ADD_TTL = 24 * 3600e3;
+function pendingAdds() {
+  let list; try { list = JSON.parse(store.get("adds", "[]")); } catch { list = []; }
+  // 같은 이름의 카드가 생겼거나 하루가 지났으면 목록에서 뺀다
+  const hit = a => GAMES.some(g => [g.name_ko, g.name_en].some(n => n && (nzName(n).includes(nzName(a.name)) || nzName(a.name).includes(nzName(n)))));
+  const left = list.filter(a => Date.now() - a.at < ADD_TTL && !hit(a));
+  if (left.length !== list.length) store.set("adds", JSON.stringify(left));
+  return left;
+}
+function pendingHtml() {
+  const list = pendingAdds(); if (!list.length) return "";
+  return `<section class="stage stage-adding"><h2 class="stage-h"><span class="stage-t">조사 중</span><span class="small">${list.length}개</span></h2><div class="clist">${list.map(a => {
+    const min = Math.floor((Date.now() - a.at) / 60e3), late = min >= 15;
+    return `<div class="crow addp"><span class="cthumb addspin${late ? " late" : ""}" aria-hidden="true"></span><span class="cmain"><span class="cname">${esc(a.name)}</span><span class="small">${a.owned ? "보유로 추가 · " : ""}${late ? `${min}분 지남 · 새로고침해도 없으면 실패했을 수 있어요` : min < 1 ? "방금 요청" : `${min}분 전 요청 · 보통 5분 안팎`}</span></span><button class="chip" data-adddrop="${a.at}" aria-label="${esc(a.name)} 목록에서 빼기">✕</button></div>`;
+  }).join("")}</div></section>`;
+}
+async function requestAdd(name, owned) {
+  say(`'${name}' 추가 요청하는 중…`);
+  try {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/add.yml/dispatches`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${getToken()}`, Accept: "application/vnd.github+json" },
+      body: JSON.stringify({ ref: "main", inputs: { game_name: name, owned: String(owned) } }) });
+    if (r.status === 401) { setToken(null); throw new Error("토큰이 맞지 않아요. 다시 눌러서 토큰을 새로 입력해 주세요."); }
+    if (r.status === 403 || r.status === 404) throw new Error("토큰에 Actions 권한이 없어요. 토큰 권한에서 Actions를 Read and write로 추가해 주세요.");
+    if (!r.ok) throw new Error(`추가를 시작하지 못했어요 (${r.status}).`);
+    store.set("adds", JSON.stringify([...pendingAdds(), { name, owned, at: Date.now() }]));
+    istate.q = ""; renderInterest();
+    say(`'${name}' 조사를 시작했어요. 5분쯤 뒤 새로고침하면 카드가 생겨요.`);
+  } catch (err) { say(err.message); }
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-addgame]");
+  if (a) { const name = a.dataset.addgame.trim().slice(0, 60); if (name) withToken(() => requestAdd(name, iscope === "owned")); return; }
+  const d = e.target.closest("[data-adddrop]");
+  if (d) { store.set("adds", JSON.stringify(pendingAdds().filter(x => String(x.at) !== d.dataset.adddrop))); renderInterestBody(); }
 });
 
 // 상세 패널
