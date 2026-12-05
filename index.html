@@ -374,6 +374,7 @@ div.crow.addp { display: flex; gap: 12px; align-items: center; padding: 8px 12px
 .addspin { display: block; position: relative; }
 .addspin::after { content: ""; position: absolute; inset: 12px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin 1s linear infinite; }
 .addspin.late::after { animation: none; border-color: var(--warn); }
+.addspin.wait::after { animation-duration: 2.4s; border-top-color: var(--muted); }
 .stage-adding .stage-t { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .addspin::after { animation: none; } }
 .rec { display: inline-block; justify-self: start; font-size: .78rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
@@ -1244,21 +1245,6 @@ const saveExpansion = (id, name, d) => saveChange(id, g => {
   return `확장 '${name}' 분류: ${prev} → ${d}${note}`;
 });
 
-// 정보 업데이트: GitHub Actions의 update.yml 을 실행시킨다 (Claude가 웹을 다시 조사해 games.json 갱신)
-async function requestUpdate(id) {
-  say("업데이트 요청하는 중…");
-  try {
-    const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/update.yml/dispatches`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${getToken()}`, Accept: "application/vnd.github+json" },
-      body: JSON.stringify({ ref: "main", inputs: { game_id: id } }) });
-    if (r.status === 401) { setToken(null); throw new Error("토큰이 맞지 않아요. 다시 눌러서 토큰을 새로 입력해 주세요."); }
-    if (r.status === 403 || r.status === 404) throw new Error("토큰에 Actions 권한이 없어요. 토큰 권한에서 Actions를 Read and write로 추가해 주세요.");
-    if (!r.ok) throw new Error(`업데이트를 시작하지 못했어요 (${r.status}).`);
-    say("업데이트를 시작했어요. Claude가 조사하는 데 3~5분, 페이지 반영까지 1~2분 더 걸려요. 그 뒤에 새로고침해 주세요.");
-  } catch (err) { say(err.message); }
-}
-
 // 구매 기록 날짜는 결제일: 펀딩이면 결제 예정일(없으면 마감 다음 날), 아니면 오늘
 const payDate = f => { if (f?.pay_date) return f.pay_date; if (f?.end) { const d = new Date(f.end + "T00:00:00"); d.setDate(d.getDate() + 1); return d.toLocaleDateString("sv-SE"); } return TODAY; };
 function saveOrder(id, i, date, paid, inst) {
@@ -1492,7 +1478,7 @@ function renderInterestBody() {
   }).join("");
   // 검색어와 이름이 똑같은 게임이 없으면 맨 위에 "조사해서 추가" 줄
   const raw = istate.q.trim(), exact = q && GAMES.some(g => nz(g.name_ko) === q || nz(g.name_en) === q);
-  const addRow = raw && !exact ? `<button class="addrow" data-addgame="${esc(raw)}"><span class="addplus" aria-hidden="true">+</span><span class="cmain"><span class="cname"><q>${esc(raw)}</q> ${iscope === "owned" ? "보유 게임으로 추가" : "조사해서 추가"}</span><span class="small">Claude 조사 · 5분 안팎</span></span></button>` : "";
+  const addRow = raw && !exact ? `<button class="addrow" data-addgame="${esc(raw)}"><span class="addplus" aria-hidden="true">+</span><span class="cmain"><span class="cname"><q>${esc(raw)}</q> ${iscope === "owned" ? "보유 게임으로 추가" : "조사해서 추가"}</span><span class="small">맥미니에서 Claude가 조사 · 5~10분</span></span></button>` : "";
   document.getElementById("i-body").innerHTML = addRow + (q ? "" : pendingHtml()) + html || `<p class="none">${q ? "검색 결과가 없어요." : iscope === "owned" ? "보유 게임이 없어요. Claude에게 게임 이름을 알려주면 보유로 추가해요." : "관심 게임이 없어요. Claude에게 게임 이름을 알려주면 조사해서 추가해요."}</p>`;
 }
 document.getElementById("interest").addEventListener("click", e => {
@@ -1508,44 +1494,55 @@ document.getElementById("interest").addEventListener("input", e => {
   if (e.target.id === "i-q") { istate.q = e.target.value; renderInterestBody(); }
 });
 
-// ---- 게임 추가: 검색창에 쓴 이름을 Actions(add.yml)로 보내 Claude가 조사해서 games.json에 넣는다 ----
+// ---- 게임 추가·정보 업데이트: requests.json에 요청을 적으면 맥미니가 2분마다 읽어 Claude로 처리한다 ----
+let REQS = [];
 const nzName = t => (t ?? "").toLowerCase().replace(/\s+/g, "");
-const ADD_TTL = 24 * 3600e3;
-function pendingAdds() {
-  let list; try { list = JSON.parse(store.get("adds", "[]")); } catch { list = []; }
-  // 같은 이름의 카드가 생겼거나 하루가 지났으면 목록에서 뺀다
-  const hit = a => GAMES.some(g => [g.name_ko, g.name_en].some(n => n && (nzName(n).includes(nzName(a.name)) || nzName(a.name).includes(nzName(n)))));
-  const left = list.filter(a => Date.now() - a.at < ADD_TTL && !hit(a));
-  if (left.length !== list.length) store.set("adds", JSON.stringify(left));
-  return left;
+async function editRequests(mutate, message) {
+  const api = `https://api.github.com/repos/${REPO}/contents/requests.json`;
+  const r = await fetch(api, { headers: ghHeaders(), cache: "no-store" });
+  let data = [], sha;
+  if (r.status !== 404) { await ghCheck(r, "요청 목록 불러오기"); const f = await r.json(); sha = f.sha; data = JSON.parse(b64decode(f.content)); }
+  const err = mutate(data); if (err) throw new Error(err);
+  await ghCheck(await fetch(api, { method: "PUT", headers: ghHeaders(), body: JSON.stringify({ message, content: b64encode(JSON.stringify(data, null, 2) + "\n"), ...(sha ? { sha } : {}) }) }), "요청 저장");
+  REQS = data;
 }
+const hiddenReqs = () => { try { return new Set(JSON.parse(store.get("req-hide", "[]"))); } catch { return new Set(); } };
+const reqName = r => r.type === "update" ? GAMES.find(g => g.id === r.game_id)?.name_ko ?? r.game_id : r.name;
+const minsAgo = t => Math.max(0, Math.floor((Date.now() - Date.parse(t)) / 60e3));
 function pendingHtml() {
-  const list = pendingAdds(); if (!list.length) return "";
-  return `<section class="stage stage-adding"><h2 class="stage-h"><span class="stage-t">조사 중</span><span class="small">${list.length}개</span></h2><div class="clist">${list.map(a => {
-    const min = Math.floor((Date.now() - a.at) / 60e3), late = min >= 15;
-    return `<div class="crow addp"><span class="cthumb addspin${late ? " late" : ""}" aria-hidden="true"></span><span class="cmain"><span class="cname">${esc(a.name)}</span><span class="small">${a.owned ? "보유로 추가 · " : ""}${late ? `${min}분 지남 · 새로고침해도 없으면 실패했을 수 있어요` : min < 1 ? "방금 요청" : `${min}분 전 요청 · 보통 5분 안팎`}</span></span><button class="chip" data-adddrop="${a.at}" aria-label="${esc(a.name)} 목록에서 빼기">✕</button></div>`;
+  const hide = hiddenReqs();
+  // 완료된 요청은 카드가 생겼으니 숨기고, 실패는 ✕로 치울 때까지 남긴다
+  const list = REQS.filter(r => r.status !== "완료" && !hide.has(r.id));
+  if (!list.length) return "";
+  return `<section class="stage stage-adding"><h2 class="stage-h"><span class="stage-t">조사 중</span><span class="small">${list.length}개</span></h2><div class="clist">${list.map(r => {
+    const fail = r.status === "실패", busy = r.status === "조사 중";
+    const what = r.type === "update" ? "정보 업데이트" : r.owned ? "보유로 추가" : "추가";
+    const line = fail ? `실패 · ${r.note ?? ""}` : busy ? `Claude가 조사 중 · ${minsAgo(r.started_at ?? r.requested_at)}분째` : `${minsAgo(r.requested_at)}분 전 요청 · 곧 시작`;
+    return `<div class="crow addp"><span class="cthumb addspin${fail ? " late" : busy ? "" : " wait"}" aria-hidden="true"></span><span class="cmain"><span class="cname">${esc(reqName(r))}</span><span class="small">${what} · ${esc(line)}</span></span><button class="chip" data-reqhide="${esc(r.id)}" aria-label="${esc(reqName(r))} 목록에서 빼기">✕</button></div>`;
   }).join("")}</div></section>`;
 }
-async function requestAdd(name, owned) {
-  say(`'${name}' 추가 요청하는 중…`);
+async function sendRequest(req, dupe, okMsg) {
+  say("요청 보내는 중…");
   try {
-    const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/add.yml/dispatches`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${getToken()}`, Accept: "application/vnd.github+json" },
-      body: JSON.stringify({ ref: "main", inputs: { game_name: name, owned: String(owned) } }) });
-    if (r.status === 401) { setToken(null); throw new Error("토큰이 맞지 않아요. 다시 눌러서 토큰을 새로 입력해 주세요."); }
-    if (r.status === 403 || r.status === 404) throw new Error("토큰에 Actions 권한이 없어요. 토큰 권한에서 Actions를 Read and write로 추가해 주세요.");
-    if (!r.ok) throw new Error(`추가를 시작하지 못했어요 (${r.status}).`);
-    store.set("adds", JSON.stringify([...pendingAdds(), { name, owned, at: Date.now() }]));
-    istate.q = ""; renderInterest();
-    say(`'${name}' 조사를 시작했어요. 5분쯤 뒤 새로고침하면 카드가 생겨요.`);
+    await editRequests(d => { if (d.some(x => x.status !== "완료" && x.status !== "실패" && dupe(x))) return "이미 요청해 둔 게임이에요."; d.push(req); }, `요청: ${req.type} ${req.name ?? req.game_id}`);
+    route(); say(okMsg);
   } catch (err) { say(err.message); }
+}
+const newReq = o => ({ id: Date.now().toString(36), status: "대기", requested_at: new Date().toISOString(), ...o });
+function requestAdd(name, owned) {
+  istate.q = "";
+  return sendRequest(newReq({ type: "add", name, owned }), x => x.type === "add" && nzName(x.name) === nzName(name),
+    `'${name}' 추가를 요청했어요. 맥미니가 조사해서 5~10분 안에 카드가 생겨요.`);
+}
+function requestUpdate(id) {
+  return sendRequest(newReq({ type: "update", game_id: id }), x => x.type === "update" && x.game_id === id,
+    "정보 업데이트를 요청했어요. 5~10분 뒤 새로고침하면 반영돼요.");
 }
 document.addEventListener("click", e => {
   const a = e.target.closest("[data-addgame]");
   if (a) { const name = a.dataset.addgame.trim().slice(0, 60); if (name) withToken(() => requestAdd(name, iscope === "owned")); return; }
-  const d = e.target.closest("[data-adddrop]");
-  if (d) { store.set("adds", JSON.stringify(pendingAdds().filter(x => String(x.at) !== d.dataset.adddrop))); renderInterestBody(); }
+  const h = e.target.closest("[data-reqhide]");
+  if (h) { store.set("req-hide", JSON.stringify([...hiddenReqs(), h.dataset.reqhide].slice(-50))); renderInterestBody(); }
 });
 
 // 상세 패널
@@ -2296,8 +2293,8 @@ async function loadAll() {
     if (r.status === 401 || r.status === 403 || r.status === 404) { setToken(null); return showGate("토큰이 맞지 않거나 이 저장소를 읽을 권한이 없어요. 다시 입력해 주세요."); }
     if (!r.ok) throw new Error(r.status);
     GAMES = await r.json();
-    const [c, p] = await Promise.all(["collection.json", "plays.json"].map(f => ghRaw(f).then(x => x.ok ? x.json() : null).catch(() => null)));
-    COLL = c; PLAYS = Array.isArray(p) ? p : [];
+    const [c, p, q] = await Promise.all(["collection.json", "plays.json", "requests.json"].map(f => ghRaw(f).then(x => x.ok ? x.json() : null).catch(() => null)));
+    COLL = c; PLAYS = Array.isArray(p) ? p : []; REQS = Array.isArray(q) ? q : [];
     selected = GAMES[0]?.id ?? null;
     route();
   } catch (err) { showGate(`데이터를 불러오지 못했어요 (${err.message}). 잠시 뒤 새로고침해 주세요.`); }
