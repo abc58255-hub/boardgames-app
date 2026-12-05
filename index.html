@@ -274,6 +274,9 @@ ol.timeline time { font-family: var(--f-data); font-size: .8rem; color: var(--mu
 .cstat { position: absolute; left: 6px; bottom: 6px; }
 .cpills { position: absolute; left: 5px; bottom: 5px; right: 5px; display: flex; flex-wrap: wrap; gap: 3px; }
 .cpills:empty { display: none; }
+.newdot { position: absolute; top: 5px; right: 5px; width: 11px; height: 11px; border-radius: 50%; background: #e5483b; box-shadow: 0 0 0 2px var(--card); }
+.updnote { margin: 2px 0 0; }
+.updnote b { color: #e5483b; font-weight: 600; }
 .ctile { position: relative; }
 .xbadge { position: absolute; right: 4px; top: 4px; padding: 1px 6px; border-radius: 999px; background: rgb(0 0 0 / .72); color: #fff; font-size: .68rem; font-weight: 600; line-height: 1.5; white-space: nowrap; }
 .xbadge small { font-size: .62rem; opacity: .8; margin-left: 1px; }
@@ -1063,6 +1066,7 @@ function detail(g) {
         <span class="en">${esc(g.name_en)}${b.year ? ` · ${b.year}` : ""}</span>
         <p class="facts dfacts">${facts.map(esc).join(" · ")}</p>
         <div class="d-acts"><button class="chip primary" data-pnew="${esc(g.name_ko)}">+ 플레이 기록</button><button class="chip refresh" data-refresh="${g.id}">정보 업데이트</button></div>
+        ${updNote(g)}
       </div>
     </div>
     ${own ? "" : `<p class="price-line">${focusPrice(g).label} <strong>${priceValue(g)}</strong>${OWNED.includes(g.decision) ? "" : (() => { const e = g.editions.find(e => e.price_krw === shownPrice(g) && e.price_krw != null); return e ? ` <span class="small">${esc(e.name)}${e.checked ? ` · ${e.checked} 확인` : ""}</span>` : ""; })()}</p>`}
@@ -1312,6 +1316,12 @@ const liveFund = g => g.fundings.find(f => f.korean && (f.status === "진행중"
 
 // BG Stats 보유 목록은 화면 없이 판단용으로만 쓴다 (본판·확장 보유 여부)
 let COLL = null;
+// 업데이트 알림: 요청이 끝난 시각이 이 기기에서 그 게임을 마지막으로 연 시각보다 나중이면 빨간 점
+const seenMap = () => { try { return JSON.parse(store.get("seen", "{}")); } catch { return {}; } };
+const lastUpd = id => REQS.filter(r => r.game_id === id && r.status === "완료").map(r => ({ at: r.finished_at || r.started_at || "", note: r.note || "" })).sort((a, b) => a.at.localeCompare(b.at)).pop();
+const isNew = g => { const u = lastUpd(g.id); return !!u && !/^변화 없음/.test(u.note) && u.at > (seenMap()[g.id] || ""); };
+const newDot = g => isNew(g) ? `<span class="newdot" role="img" aria-label="새 업데이트"></span>` : "";
+const updNote = g => { const u = lastUpd(g.id); if (!u?.at) return ""; const d = new Date(u.at); return `<p class="small updnote">${isNew(g) ? "<b>새 소식</b> · " : ""}${d.getMonth() + 1}/${d.getDate()} 업데이트${u.note ? `: ${esc(u.note)}` : ""}</p>`; };
 const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 const sameGame = (a, c) => c.name === a.name_ko || a.name_ko.startsWith(c.name + " ") || (a.name_en && c.name_en === a.name_en);
 const collOf = g => COLL?.games.find(c => sameGame(g, c)) ?? null;
@@ -1462,10 +1472,10 @@ function renderInterestBody() {
   const xbuy = g => g.decision === "보유" && g.expansions.some(x => x.decision === "구매예정" || x.decision === "구매완료") ? `<span class="pill d-buy">확장 구매</span>` : "";
   const badges = g => `<span class="cpills">${on("dday") ? ddayPill(g) : ""}${xbuy(g)}</span>${on("exp") ? expBadge(g) : ""}`;
   const row = g => istate.view === "tile"
-    ? `<button class="ctile" data-open="${g.id}" aria-label="${esc(g.name_ko)}" title="${esc(g.name_ko)}">${thumb(g, "timg")}${badges(g)}</button>`
+    ? `<button class="ctile" data-open="${g.id}" aria-label="${esc(g.name_ko)}" title="${esc(g.name_ko)}">${thumb(g, "timg")}${badges(g)}${newDot(g)}</button>`
     : istate.view === "card"
-    ? `<button class="ccard" data-open="${g.id}"><span class="cimgwrap">${thumb(g, "cimg")}${badges(g)}</span><span class="cname">${esc(g.name_ko)}</span>${info(g)}<span class="cb">${on("pill") ? pill(g.decision) : ""}</span></button>`
-    : `<button class="crow" data-open="${g.id}"><span class="cimgwrap cthumbwrap">${thumb(g, "cthumb")}${on("exp") ? expBadge(g) : ""}</span><span class="cmain"><span class="cname">${esc(g.name_ko)}</span>${info(g)}</span><span class="cb">${on("dday") ? ddayPill(g) : ""}${xbuy(g)}${on("pill") ? pill(g.decision) : ""}</span></button>`;
+    ? `<button class="ccard" data-open="${g.id}"><span class="cimgwrap">${thumb(g, "cimg")}${badges(g)}${newDot(g)}</span><span class="cname">${esc(g.name_ko)}</span>${info(g)}<span class="cb">${on("pill") ? pill(g.decision) : ""}</span></button>`
+    : `<button class="crow" data-open="${g.id}"><span class="cimgwrap cthumbwrap">${thumb(g, "cthumb")}${on("exp") ? expBadge(g) : ""}${newDot(g)}</span><span class="cmain"><span class="cname">${esc(g.name_ko)}</span>${info(g)}</span><span class="cb">${on("dday") ? ddayPill(g) : ""}${xbuy(g)}${on("pill") ? pill(g.decision) : ""}</span></button>`;
   const by = ostateGroup();
   const sections = by !== "none"
     ? (() => { const m = new Map(); for (const g of items) for (const [t, k] of groupKeys(g, by)) { if (!m.has(t)) m.set(t, { k, list: [] }); m.get(t).list.push(g); } return [...m].sort((a, b) => a[1].k.localeCompare(b[1].k, "ko")).map(([t, v]) => ["grp", t, "", false, v.list]); })()
@@ -1587,6 +1597,7 @@ function openGame(id) {
   applyDrawerSize();
   selected = id; drawerOpen = true;
   renderDrawer();
+  if (isNew({ id })) { store.set("seen", JSON.stringify({ ...seenMap(), [id]: new Date().toISOString() })); renderInterestBody(); }
   document.getElementById("drawer").hidden = false;
   document.body.classList.add("noscroll");
   document.querySelector(".drawer-close").focus();
