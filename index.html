@@ -275,7 +275,7 @@ ol.timeline time { font-family: var(--f-data); font-size: .8rem; color: var(--mu
 .cpills { position: absolute; left: 5px; bottom: 5px; right: 5px; display: flex; flex-wrap: wrap; gap: 3px; }
 .cpills:empty { display: none; }
 .newdot { position: absolute; top: 5px; right: 5px; width: 11px; height: 11px; border-radius: 50%; background: #e5483b; box-shadow: 0 0 0 2px var(--card); }
-.updnote { margin: 2px 0 0; }
+.updnote { margin: 4px 0 0; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--line) 45%, transparent); line-height: 1.5; }
 .updnote b { color: #e5483b; font-weight: 600; }
 .ctile { position: relative; }
 .xbadge { position: absolute; right: 4px; top: 4px; padding: 1px 6px; border-radius: 999px; background: rgb(0 0 0 / .72); color: #fff; font-size: .68rem; font-weight: 600; line-height: 1.5; white-space: nowrap; }
@@ -407,15 +407,16 @@ ul.reasons.detailed { gap: 10px; }
 .tip { margin: 0; background: var(--accent-soft); border-radius: 8px; padding: 10px 14px; line-height: 1.7; }
 .tip strong { color: var(--accent); margin-right: 6px; }
 .dhero { width: 132px; aspect-ratio: 1; object-fit: contain; border-radius: 10px; background: var(--paper); flex: none; }
-.d-top { display: flex; gap: 14px; align-items: flex-end; }
+.d-top { display: flex; gap: 16px; align-items: center; padding-top: 40px; }
 .d-head .tags { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-top: 4px; }
 .d-head .tags::-webkit-scrollbar { display: none; }
 .d-head .tags .tag { flex: none; white-space: nowrap; }
 .dupd { margin-left: auto; color: var(--muted); }
-.d-id { display: grid; gap: 3px; min-width: 0; align-content: start; padding-top: 40px; }
+.d-id { display: grid; gap: 4px; min-width: 0; align-content: center; }
 .dfacts { margin: 0; font-size: .82rem; color: var(--muted); line-height: 1.45; }
-.d-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.d-acts .chip { font-size: .82rem; padding: 6px 12px; }
+.d-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.d-acts .chip { font-size: .85rem; padding: 8px 14px; }
+@media (max-width: 640px) { .d-acts { display: grid; grid-template-columns: 1fr 1fr; } .d-acts .chip { text-align: center; } .d-acts .chip:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 .d-acts .chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .pdown { background: #e5483b; color: #fff; }
 .phist { margin: 4px 0 0; font-size: .85rem; }
@@ -1094,10 +1095,10 @@ function detail(g) {
         <h2>${esc(g.name_ko)}</h2>
         <span class="en">${esc(g.name_en)}${b.year ? ` · ${b.year}` : ""}</span>
         <p class="facts dfacts">${facts.map(esc).join(" · ")}</p>
-        <div class="d-acts"><button class="chip primary" data-pnew="${esc(g.name_ko)}">+ 플레이 기록</button><button class="chip refresh" data-refresh="${g.id}">정보 업데이트</button>${!OWNED.includes(g.decision) && g.editions.length ? `<button class="chip" data-price="${g.id}">가격만 확인</button>` : ""}<button class="chip" data-cmp="${g.id}" aria-pressed="${cmpIds().includes(g.id)}">${cmpIds().includes(g.id) ? "비교에서 빼기" : "비교에 담기"}</button></div>
-        ${updNote(g)}
       </div>
     </div>
+    <div class="d-acts"><button class="chip primary" data-pnew="${esc(g.name_ko)}">+ 플레이 기록</button><button class="chip refresh" data-refresh="${g.id}">정보 업데이트</button>${!OWNED.includes(g.decision) && g.editions.length ? `<button class="chip" data-price="${g.id}">가격만 확인</button>` : ""}<button class="chip" data-cmp="${g.id}" aria-pressed="${cmpIds().includes(g.id)}">${cmpIds().includes(g.id) ? "비교에서 빼기" : "비교에 담기"}</button></div>
+    ${updNote(g)}
     ${own ? "" : `<p class="price-line">${focusPrice(g).label} <strong>${priceValue(g)}</strong>${OWNED.includes(g.decision) ? "" : (() => { const e = g.editions.find(e => e.price_krw === shownPrice(g) && e.price_krw != null); return e ? ` <span class="small">${esc(e.name)}${e.checked ? ` · ${e.checked} 확인${e.checked_by ? ` (${esc(e.checked_by)})` : ""}` : ""}</span>` : ""; })()}</p>${priceHist(g)}`}
     ${b.mechanics.length ? `<div class="tags">${b.mechanics.map(m => `<span class="tag">${esc(m)}</span>`).join("")}</div>` : ""}
     ${ownedLine(g) ? `<p class="small owned-line">${esc(ownedLine(g))}</p>` : ""}
