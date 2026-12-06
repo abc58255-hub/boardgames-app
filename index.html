@@ -1382,12 +1382,14 @@ const STAGES = [
   ["got", "보유", "가지고 있는 게임", false],
   ["no", "안 살 게임", "미구매로 정한 게임", true]
 ];
+const thinkExp = g => g.expansions.some(x => x.decision === "보류");
 function stageOf(g) {
   const wantsExp = g.expansions.some(x => x.decision === "구매예정");
   if (g.decision === "구매완료" || (g.decision === "보유" && g.expansions.some(x => x.decision === "구매완료"))) return "ship";
   if (g.decision === "미구매") return "no";
   // 정한 상태가 먼저: 펀딩 중이어도 구매예정이면 '살 것', 보류면 '고민 중'. 아직 안 정한 것만 '지금 결정'
-  if (g.decision === "보유") return wantsExp ? "buy" : liveFund(g) ? "now" : "got";
+  // 가진 게임이라도 확장을 고민 중(보류)이면 관심 게임의 '고민 중'에도 보인다
+  if (g.decision === "보유") return wantsExp ? "buy" : liveFund(g) ? "now" : thinkExp(g) ? "think" : "got";
   if (g.decision === "구매예정") return "buy";
   if (g.decision === "미분류" && liveFund(g)) return "now";
   return "think";
@@ -1401,6 +1403,8 @@ const notBuyable = g => {
 };
 function statusLine(g) {
   const st = stageOf(g), f = liveFund(g), parts = [];
+  // 가진 게임의 확장을 고민 중이면 그 확장 이야기를 보여준다
+  if (st === "think" && g.decision === "보유") { const xs = g.expansions.filter(x => x.decision === "보류"); return `확장 고민: ${xs.map(x => x.name.replace(/\s*\(.*\)$/, "") + (x.price_krw != null ? ` ${won(x.price_krw)}` : x.availability ? ` · ${x.availability}` : "")).join(", ")}`; }
   if (st === "ship") {
     const open = (g.orders || []).filter(o => !o.received);
     const del = open.find(o => o.delivery)?.delivery ?? g.fundings.find(x => x.korean)?.estimated_delivery;
@@ -1483,7 +1487,7 @@ const ostateGroup = () => store.get(iscope === "owned" ? "o-group" : "i-group", 
 let iscope = "interest";
 const OSTAGES = [["own", "보유", "가지고 있는 게임", false]];
 // 보유 탭은 본판 보유 게임만. 관심 게임에는 보유 게임 중 펀딩 중이거나 확장을 사려는 것만 남긴다
-const inScope = g => ostateGroup() === "rec" ? true : iscope === "owned" ? g.decision === "보유" : g.decision !== "보유" || !!liveFund(g) || g.expansions.some(x => x.decision === "구매예정" || x.decision === "구매완료");
+const inScope = g => ostateGroup() === "rec" ? true : iscope === "owned" ? g.decision === "보유" : g.decision !== "보유" || !!liveFund(g) || thinkExp(g) || g.expansions.some(x => x.decision === "구매예정" || x.decision === "구매완료");
 const scopeStage = g => iscope === "owned" ? "own" : stageOf(g);
 function renderInterest() {
   loadFields();
@@ -1503,11 +1507,11 @@ function renderInterestBody() {
   const nz = t => (t ?? "").toLowerCase().replace(/\s+/g, "");
   const q = nz(istate.q);
   const items = GAMES.filter(inScope).filter(g => !q || nz(g.name_ko).includes(q) || nz(g.name_en).includes(q) || g.expansions.some(x => nz(x.name).includes(q))).sort(ISORT[istate.sort] || ISORT.deadline);
-  const sugg = g => on("suggest") && g.decision === "미분류" && (g.analysis?.rec?.level || g.suggestion) ? `<span class="small">Claude ${g.analysis?.rec?.level ? esc(g.analysis.rec.level) : `제안: ${esc(g.suggestion)}`}${g.analysis_gemini?.rec?.level ? ` · Gemini ${esc(g.analysis_gemini.rec.level)}` : ""}</span>` : "";
+  const sugg = g => on("suggest") && (g.decision === "미분류" || (g.decision === "보유" && thinkExp(g))) && (g.analysis?.rec?.level || g.suggestion) ? `<span class="small">Claude ${g.analysis?.rec?.level ? esc(g.analysis.rec.level) : `제안: ${esc(g.suggestion)}`}${g.analysis_gemini?.rec?.level ? ` · Gemini ${esc(g.analysis_gemini.rec.level)}` : ""}</span>` : "";
   const ownLine = g => { const ps = PLAYS.filter(p => p.game === g.name_ko).sort((a, b) => b.date.localeCompare(a.date)); return ps.length ? `${ps.length}회 플레이 · 마지막 ${ps[0].date}` : "아직 플레이 기록 없음"; };
   const info = g => `${on("status") ? `<span class="small cline">${esc(iscope === "owned" && scopeStage(g) === "own" && !liveFund(g) ? ownLine(g) : statusLine(g))}</span>` : ""}${metaLine(g) ? `<span class="small">${esc(metaLine(g))}</span>` : ""}${sugg(g)}`;
   // 본판은 가졌고 확장을 사는 중(구매예정·배송 대기)이면 D-day처럼 '확장 구매'
-  const xbuy = g => g.decision === "보유" && g.expansions.some(x => x.decision === "구매예정" || x.decision === "구매완료") ? `<span class="pill d-buy">확장 구매</span>` : "";
+  const xbuy = g => g.decision === "보유" && g.expansions.some(x => x.decision === "구매예정" || x.decision === "구매완료") ? `<span class="pill d-buy">확장 구매</span>` : g.decision === "보유" && thinkExp(g) ? `<span class="pill" title="${esc(g.expansions.filter(x => x.decision === "보류").map(x => x.name).join(", "))}">확장 고민</span>` : "";
   const badges = g => `<span class="cpills">${on("dday") ? ddayPill(g) : ""}${xbuy(g)}${dropPill(g)}</span>${on("exp") ? expBadge(g) : ""}`;
   const row = g => istate.view === "tile"
     ? `<button class="ctile" data-open="${g.id}" aria-label="${esc(g.name_ko)}" title="${esc(g.name_ko)}">${thumb(g, "timg")}${badges(g)}${newDot(g)}</button>`
