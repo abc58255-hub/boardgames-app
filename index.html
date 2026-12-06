@@ -1452,7 +1452,7 @@ const metaLine = g => {
     on("plays") && `${ps.length}회 플레이`, on("rating") && (rs.length ? `★ ${Math.round(rs.reduce((a, x) => a + x, 0) / rs.length * 10) / 10}` : g.my_rating ? `★ ${g.my_rating}/10` : null)].filter(Boolean).join(" · ");
 };
 // ---- 보유 탭 묶기: 가진 정보로 나눠 보기 ----
-const GROUPS = [["none", "묶기"], ["month", "월별"], ["rating", "별점별"], ["weight", "웨이트별"], ["mech", "메커니즘별"], ["designer", "디자이너별"], ["solo", "솔로별"], ["time", "시간별"], ["plays", "횟수별"], ["last", "최근 플레이별"], ["year", "연도별"]];
+const GROUPS = [["none", "묶기"], ["rec", "추천별"], ["month", "월별"], ["rating", "별점별"], ["weight", "웨이트별"], ["mech", "메커니즘별"], ["designer", "디자이너별"], ["solo", "솔로별"], ["time", "시간별"], ["plays", "횟수별"], ["last", "최근 플레이별"], ["year", "연도별"]];
 const IGROUPS = [["none", "상태별"], ["rec", "추천별"]];
 const REC_ORDER = ["강력 추천", "추천", "조건부 추천", "보류", "비추천"];
 const gPlays = g => PLAYS.filter(p => p.game === g.name_ko);
@@ -1463,7 +1463,7 @@ function groupKeys(g, by) {
   const b = g.basic;
   switch (by) {
     // Claude 추천 정도. 이미 산 게임(구매완료·보유)은 따로
-    case "rec": { const l = g.analysis?.rec?.level, i = REC_ORDER.indexOf(l); return i >= 0 ? [[l, String(i)]] : g.decision === "구매완료" || g.decision === "보유" ? [["이미 산 게임", "9"]] : [["추천 정도 없음", "8"]]; }
+    case "rec": { const l = g.analysis?.rec?.level, i = REC_ORDER.indexOf(l); return i >= 0 ? [[l, String(i)]] : [["추천 정도 없음", "8"]]; }
     // 본판 결제일, 없으면 정리함에 넣은 날 (최근 달이 위로)
     case "month": { const d = (g.orders || []).filter(o => o.type !== "확장").map(o => o.date).filter(Boolean).sort()[0] ?? g.added; return d ? [[`${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}월`, String(999999 - Number(d.slice(0, 4) + d.slice(5, 7)))]] : [["날짜 모름", "~"]]; }
     case "rating": { const r = gRating(g); return [[r ? "★".repeat(r) : "별점 없음", r ? String(9 - r) : "~"]]; }
@@ -1482,7 +1482,7 @@ const ostateGroup = () => store.get(iscope === "owned" ? "o-group" : "i-group", 
 let iscope = "interest";
 const OSTAGES = [["own", "보유", "가지고 있는 게임", false]];
 // 보유 탭은 본판 보유 게임만. 관심 게임에는 보유 게임 중 펀딩 중이거나 확장을 사려는 것만 남긴다
-const inScope = g => iscope === "owned" ? g.decision === "보유" : g.decision !== "보유" || !!liveFund(g) || g.expansions.some(x => x.decision === "구매예정" || x.decision === "구매완료");
+const inScope = g => ostateGroup() === "rec" ? true : iscope === "owned" ? g.decision === "보유" : g.decision !== "보유" || !!liveFund(g) || g.expansions.some(x => x.decision === "구매예정" || x.decision === "구매완료");
 const scopeStage = g => iscope === "owned" ? "own" : stageOf(g);
 function renderInterest() {
   loadFields();
