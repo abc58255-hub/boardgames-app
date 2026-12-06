@@ -1196,8 +1196,15 @@ function detail(g) {
 // ---- 분류 버튼: GitHub API로 games.json을 직접 고친다 ----
 const REPO = "abc58255-hub/boardgames";
 const DECISIONS = ["미분류", "구매예정", "구매완료", "보류", "미구매", "보유"];
-const getToken = () => { try { return localStorage.getItem("gh-token"); } catch { return null; } };
-const setToken = t => { try { t ? localStorage.setItem("gh-token", t) : localStorage.removeItem("gh-token"); } catch {} };
+// 여행 앱과 주소(abc58255-hub.github.io)가 같아 저장 공간을 같이 쓰므로, 보드게임 토큰은 따로 'bg-token'에 둔다
+const getToken = () => { try { return localStorage.getItem("bg-token"); } catch { return null; } };
+const setToken = t => { try { t ? localStorage.setItem("bg-token", t) : localStorage.removeItem("bg-token"); } catch {} };
+// 예전 공용 이름(gh-token)에 든 토큰이 보드게임 저장소를 읽을 수 있으면 옮겨 온다. gh-token은 여행 앱 것일 수 있어 지우지 않는다
+async function adoptOldToken() {
+  let old = null; try { old = localStorage.getItem("gh-token"); } catch {}
+  if (!old || getToken()) return;
+  try { const r = await fetch(`https://api.github.com/repos/${REPO}`, { headers: { Authorization: `Bearer ${old}`, Accept: "application/vnd.github+json" } }); if (r.ok) setToken(old); } catch {}
+}
 let pendingDecision = null;
 
 function decisionBar(g) {
@@ -2420,6 +2427,7 @@ function showGate(msg) {
   document.getElementById("tokenbox").hidden = false;
 }
 async function loadAll() {
+  await adoptOldToken();
   if (!getToken()) return showGate();
   try {
     const r = await ghRaw("games.json");
