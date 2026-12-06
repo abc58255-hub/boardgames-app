@@ -387,6 +387,7 @@ div.crow.addp { display: flex; gap: 12px; align-items: center; padding: 8px 12px
 .rec.r1 { background: var(--bad-bg); color: var(--bad); }
 .recbox { display: grid; gap: 4px; margin: 0 0 10px; }
 .recbox > span:not(.rec) { line-height: 1.6; }
+.reclab { font-size: .78rem; color: var(--muted); margin: 6px 0 2px; }
 .vcard .rec { border: 1px solid currentColor; }
 .recwhen { font-size: .85rem; line-height: 1.6; }
 .recwhen b { font-size: .75rem; color: var(--warn); margin-right: 4px; }
@@ -960,12 +961,19 @@ function expSection(g) {
 // 나와의 궁합: 한 줄 결론, 항목별 점수(1~5), 장단점 자세히, 비교, 구매 팁
 const REC = { "강력 추천": "r5", "추천": "r4", "조건부 추천": "r3", "보류": "r2", "비추천": "r1" };
 const recBadge = r => r?.level ? `<span class="rec ${REC[r.level] || "r2"}">${esc(r.level)}</span>` : "";
+// 관심 게임 쪽에서 확장 의견이 있는 게임은 확장 의견만 쓴다(Gemini에 없으면 비워 둠). ref = Claude 분석
+const recPick = (a, ref = a) => iscope !== "owned" && ref?.exp_rec?.level ? a?.exp_rec : a?.rec;
+const recsHtml = a => {
+  if (!a?.exp_rec?.level) return recHtml(a?.rec);
+  const x = `<div class="reclab">확장 구매${a.exp_rec.target ? ` · ${esc(a.exp_rec.target)}` : ""}</div>${recHtml(a.exp_rec)}`, w = a.rec?.level ? `<div class="reclab">게임 전체 (확장 포함)</div>${recHtml(a.rec)}` : "";
+  return iscope === "owned" ? w + x : x + w;
+};
 const recHtml = r => r?.level ? `<div class="recbox">${recBadge(r)}${r.why ? `<span>${esc(r.why)}</span>` : ""}${r.when ? `<span class="recwhen"><b>조건</b> ${esc(r.when)}</span>` : ""}</div>` : "";
 function analysisHtml(a) {
   const item = (cls, mark) => x => `<li><span class="mk ${cls}" aria-hidden="true">${mark}</span><span><strong>${esc(x.title)}</strong><span class="xdetail">${esc(x.detail)}</span></span></li>`;
   return `<section>
     <h3>나와의 궁합</h3>
-    ${recHtml(a.rec)}
+    ${recsHtml(a)}
     ${a.summary ? `<p class="fit-sum">${esc(a.summary)}</p>` : ""}
     <div class="fitgrid">${(a.fit || []).map(f => `<div class="fitrow">
       <span class="fk">${esc(f.axis)}</span>
@@ -998,8 +1006,8 @@ function compareHtml(c, m, x) {
   const titles = (list) => `<ul class="tlist">${(list || []).map(p => `<li>${esc(p.title)}</li>`).join("") || "<li class=none>없음</li>"}</ul>`;
   return `
   <div class="vs">
-    <div class="vcard cl"><b>Claude</b>${c?.rec?.level ? recBadge(c.rec) : c?.verdict ? `<span class="pill">${esc(c.verdict)}</span>` : ""}${c?.rec?.when ? `<span class="recwhen"><b>조건</b> ${esc(c.rec.when)}</span>` : ""}<p>${esc(c?.summary || "—")}</p></div>
-    <div class="vcard gm"><b>Gemini</b>${m.rec?.level ? recBadge(m.rec) : m.verdict ? `<span class="pill">${esc(m.verdict)}</span>` : `<span class="small">추천 정도 없음</span>`}${m.rec?.when ? `<span class="recwhen"><b>조건</b> ${esc(m.rec.when)}</span>` : ""}<p>${esc(m.summary || "요약 없음")}</p></div>
+    <div class="vcard cl"><b>Claude</b>${recPick(c)?.level ? recBadge(recPick(c)) : c?.verdict ? `<span class="pill">${esc(c.verdict)}</span>` : ""}${recPick(c)?.when ? `<span class="recwhen"><b>조건</b> ${esc(recPick(c).when)}</span>` : ""}<p>${esc(c?.summary || "—")}</p></div>
+    <div class="vcard gm"><b>Gemini</b>${recPick(m, c)?.level ? recBadge(recPick(m, c)) : m.verdict ? `<span class="pill">${esc(m.verdict)}</span>` : `<span class="small">추천 정도 없음</span>`}${recPick(m, c)?.when ? `<span class="recwhen"><b>조건</b> ${esc(recPick(m, c).when)}</span>` : ""}<p>${esc(m.summary || "요약 없음")}</p></div>
   </div>
   ${fm.size ? `<h4 class="aih">점수 비교</h4><div class="cfit">${axes.map(a => {
     const p = fc.get(a), q = fm.get(a), split = p && q && Math.abs(p.score - q.score) >= 2;
@@ -1404,7 +1412,7 @@ const notBuyable = g => {
 function statusLine(g) {
   const st = stageOf(g), f = liveFund(g), parts = [];
   // 가진 게임의 확장을 고민 중이면 그 확장 이야기를 보여준다
-  if (st === "think" && g.decision === "보유") { const xs = g.expansions.filter(x => x.decision === "보류"); return `확장 고민: ${xs.map(x => x.name.replace(/\s*\(.*\)$/, "") + (x.price_krw != null ? ` ${won(x.price_krw)}` : x.availability ? ` · ${x.availability}` : "")).join(", ")}`; }
+  if (st === "think" && g.decision === "보유") { const xs = g.expansions.filter(x => x.decision === "보류"); return `확장 ${xs.map(x => x.name.replace(/\s*\(.*\)$/, "") + (x.price_krw != null ? ` ${won(x.price_krw)}` : " · 가격 미정")).join(", ")}`; }
   if (st === "ship") {
     const open = (g.orders || []).filter(o => !o.received);
     const del = open.find(o => o.delivery)?.delivery ?? g.fundings.find(x => x.korean)?.estimated_delivery;
@@ -1468,7 +1476,7 @@ function groupKeys(g, by) {
   const b = g.basic;
   switch (by) {
     // Claude 추천 정도. 이미 산 게임(구매완료·보유)은 따로
-    case "rec": { const l = g.analysis?.rec?.level, i = REC_ORDER.indexOf(l); return i >= 0 ? [[l, String(i)]] : [["추천 정도 없음", "8"]]; }
+    case "rec": { const l = recPick(g.analysis)?.level, i = REC_ORDER.indexOf(l); return i >= 0 ? [[l, String(i)]] : [["추천 정도 없음", "8"]]; }
     // 본판 결제일, 없으면 정리함에 넣은 날 (최근 달이 위로)
     case "month": { const d = (g.orders || []).filter(o => o.type !== "확장").map(o => o.date).filter(Boolean).sort()[0] ?? g.added; return d ? [[`${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}월`, String(999999 - Number(d.slice(0, 4) + d.slice(5, 7)))]] : [["날짜 모름", "~"]]; }
     case "rating": { const r = gRating(g); return [[r ? "★".repeat(r) : "별점 없음", r ? String(9 - r) : "~"]]; }
@@ -1507,11 +1515,11 @@ function renderInterestBody() {
   const nz = t => (t ?? "").toLowerCase().replace(/\s+/g, "");
   const q = nz(istate.q);
   const items = GAMES.filter(inScope).filter(g => !q || nz(g.name_ko).includes(q) || nz(g.name_en).includes(q) || g.expansions.some(x => nz(x.name).includes(q))).sort(ISORT[istate.sort] || ISORT.deadline);
-  const sugg = g => on("suggest") && (g.decision === "미분류" || (g.decision === "보유" && thinkExp(g))) && (g.analysis?.rec?.level || g.suggestion) ? `<span class="small">Claude ${g.analysis?.rec?.level ? esc(g.analysis.rec.level) : `제안: ${esc(g.suggestion)}`}${g.analysis_gemini?.rec?.level ? ` · Gemini ${esc(g.analysis_gemini.rec.level)}` : ""}</span>` : "";
+  const sugg = g => on("suggest") && (g.decision === "미분류" || (g.decision === "보유" && thinkExp(g))) && (recPick(g.analysis)?.level || g.suggestion) ? `<span class="small">${g.decision === "보유" && recPick(g.analysis) === g.analysis?.exp_rec ? "확장 · " : ""}Claude ${recPick(g.analysis)?.level ? esc(recPick(g.analysis).level) : `제안: ${esc(g.suggestion)}`}${recPick(g.analysis_gemini, g.analysis)?.level ? ` · Gemini ${esc(recPick(g.analysis_gemini, g.analysis).level)}` : ""}</span>` : "";
   const ownLine = g => { const ps = PLAYS.filter(p => p.game === g.name_ko).sort((a, b) => b.date.localeCompare(a.date)); return ps.length ? `${ps.length}회 플레이 · 마지막 ${ps[0].date}` : "아직 플레이 기록 없음"; };
   const info = g => `${on("status") ? `<span class="small cline">${esc(iscope === "owned" && scopeStage(g) === "own" && !liveFund(g) ? ownLine(g) : statusLine(g))}</span>` : ""}${metaLine(g) ? `<span class="small">${esc(metaLine(g))}</span>` : ""}${sugg(g)}`;
   // 본판은 가졌고 확장을 사는 중(구매예정·배송 대기)이면 D-day처럼 '확장 구매'
-  const xbuy = g => g.decision === "보유" && g.expansions.some(x => x.decision === "구매예정" || x.decision === "구매완료") ? `<span class="pill d-buy">확장 구매</span>` : g.decision === "보유" && thinkExp(g) ? `<span class="pill" title="${esc(g.expansions.filter(x => x.decision === "보류").map(x => x.name).join(", "))}">확장 고민</span>` : "";
+  const xbuy = g => g.decision === "보유" && g.expansions.some(x => x.decision === "구매예정" || x.decision === "구매완료" || x.decision === "보류") ? `<span class="pill d-buy">확장 구매</span>` : "";
   const badges = g => `<span class="cpills">${on("dday") ? ddayPill(g) : ""}${xbuy(g)}${dropPill(g)}</span>${on("exp") ? expBadge(g) : ""}`;
   const row = g => istate.view === "tile"
     ? `<button class="ctile" data-open="${g.id}" aria-label="${esc(g.name_ko)}" title="${esc(g.name_ko)}">${thumb(g, "timg")}${badges(g)}${newDot(g)}</button>`
@@ -1653,11 +1661,11 @@ function compareView() {
   <div class="cmphead">${gs.map(g => `<span class="cmpg">${thumb(g, "cthumb")}<button class="linkbtn" data-open="${g.id}">${esc(g.name_ko)}</button><button class="chip" data-cmprm="${g.id}" aria-label="${esc(g.name_ko)} 빼기">✕</button></span>`).join("")}</div>
   ${gs.length < 2 ? '<p class="small">게임 상세에서 "비교에 담기"로 하나 더 담으면 나란히 볼 수 있어요.</p>' : ""}
   ${sec("가격", gs.map((g, i) => row(g, `${esc(priceText(g))} ${dropPill(g)}`, gs.length > 1 && prices[i] === lo)).join(""))}
-  ${sec("추천", gs.map(g => row(g, `${g.analysis?.rec?.level ? `<span class="cmpwho"><span class="small">Claude</span>${recBadge(g.analysis.rec)}</span>` : ""}${g.analysis_gemini?.rec?.level ? `<span class="cmpwho"><span class="small">Gemini</span>${recBadge(g.analysis_gemini.rec)}</span>` : ""}` || "—")).join(""))}
+  ${sec("추천", gs.map(g => row(g, `${recPick(g.analysis)?.level ? `<span class="cmpwho"><span class="small">Claude</span>${recBadge(recPick(g.analysis))}</span>` : ""}${recPick(g.analysis_gemini, g.analysis)?.level ? `<span class="cmpwho"><span class="small">Gemini</span>${recBadge(recPick(g.analysis_gemini, g.analysis))}</span>` : ""}` || "—")).join(""))}
   ${sec("웨이트 · 인원 · 시간", gs.map(g => row(g, esc([g.basic.weight && `웨이트 ${g.basic.weight}`, g.basic.players && `${g.basic.players}명`, g.basic.time_min && `${g.basic.time_min}분`].filter(Boolean).join(" · ") || "—"))).join(""))}
   ${sec("솔로", gs.map(g => row(g, esc(g.solo?.supported === false ? "솔로 없음" : g.solo?.mode || "—"))).join(""))}
   ${axes.length ? sec("나와 맞는 정도 <span class=\"small\">(Claude 기준)</span>", axes.map(a => { const sc = gs.map(g => score(g, a)), hi = Math.max(...sc.filter(x => x != null)); return `<div class="cmpax">${esc(a)}</div>` + gs.map((g, i) => row(g, miniBar(sc[i], "cl"), gs.length > 1 && sc[i] != null && sc[i] === hi, "bars")).join(""); }).join("")) : ""}
-  ${sec("한 줄 판단", gs.map(g => row(g, esc(g.analysis?.rec?.why || g.analysis?.summary?.slice(0, 80) || "—"))).join(""))}`;
+  ${sec("한 줄 판단", gs.map(g => row(g, esc(recPick(g.analysis)?.why || g.analysis?.summary?.slice(0, 80) || "—"))).join(""))}`;
 }
 function openCompare() {
   selected = null; drawerOpen = true;
