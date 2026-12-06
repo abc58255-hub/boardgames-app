@@ -416,6 +416,30 @@ ul.reasons.detailed { gap: 10px; }
 .dfacts { margin: 0; font-size: .82rem; color: var(--muted); line-height: 1.45; }
 .d-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .d-acts .chip { font-size: .82rem; padding: 6px 12px; }
+.d-acts .chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.pdown { background: #e5483b; color: #fff; }
+.phist { margin: 4px 0 0; font-size: .85rem; }
+.phist summary { cursor: pointer; color: var(--muted, inherit); }
+.phist ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 3px; }
+.phist li { display: flex; justify-content: space-between; gap: 12px; max-width: 260px; }
+.phist li span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cmpbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 15; display: flex; gap: 8px; align-items: center; background: var(--card); border: 1px solid var(--accent); border-radius: 999px; padding: 6px 6px 6px 16px; box-shadow: 0 6px 20px rgba(0,0,0,.35); white-space: nowrap; }
+.cmphead { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 16px; }
+.cmpg { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 4px 4px 4px 4px; background: var(--card); }
+.cmpg .cthumb { width: 36px; height: 36px; }
+.cmpg .linkbtn { font-weight: 600; }
+.cmpsec { border-top: 1px solid var(--line); padding: 12px 0; }
+.cmpsec h3 { margin: 0 0 8px; font-size: .95rem; }
+.cmprow { display: grid; grid-template-columns: minmax(5.5em, 9em) 1fr; gap: 10px; align-items: center; padding: 3px 0; }
+.cmprow .cmpn { font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmprow .cmpv { min-width: 0; }
+.cmprow.best .cmpv { font-weight: 700; color: var(--accent); }
+.cmprow .rec { margin-right: 4px; }
+.cmpwho { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; margin-right: 8px; }
+.cmpv.bars { display: inline-flex; align-items: center; gap: 6px; }
+.cmpax { font-size: .8rem; color: var(--muted, inherit); opacity: .8; margin: 8px 0 2px; }
+.cmpax:first-of-type { margin-top: 0; }
+body.hascmp { padding-bottom: 76px; }
 @media (max-width: 400px) { .dhero { width: 112px; } }
 .drawer.big .dhero { width: 180px; }
 .oin { font: inherit; font-size: .85rem; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); width: 100%; min-width: 7.5em; }
@@ -866,6 +890,11 @@ const planItems = g => {
 const expCount = g => OWNED.includes(g.decision) ? { have: g.expansions.filter(x => x.decision === "보유").length, coming: g.expansions.filter(x => x.decision === "구매완료").length } : null;
 const expBadge = g => { const c = expCount(g); return c && c.have + c.coming ? `<span class="xbadge" title="확장 보유 ${c.have}개${c.coming ? `, 배송 대기 ${c.coming}개` : ""}">확장 ${c.have ? c.have : ""}${c.coming ? `<small>${c.have ? " " : ""}🚚${c.coming}</small>` : ""}</span>` : ""; };
 const priceValue = g => { const { price } = focusPrice(g); return price != null ? won(price) : (g.editions.length || OWNED.includes(g.decision)) ? "가격 미정" : "정발 없음"; };
+// 가격 기록: 마지막 기록이 직전보다 싸고 30일 안이면 '가격↓'
+const priceDrop = g => { const h = g.price_history || []; if (OWNED.includes(g.decision) || h.length < 2) return null; const a = h.at(-2), b = h.at(-1); return b.price < a.price && -days(b.date) <= 30 ? { from: a.price, to: b.price } : null; };
+const dropPill = g => { const d = priceDrop(g); return d ? `<span class="pill pdown" title="${won(d.from)} → ${won(d.to)}">가격↓</span>` : ""; };
+const priceHist = g => { const h = g.price_history || []; if (OWNED.includes(g.decision) || h.length < 2) return ""; const lo = h.reduce((m, x) => x.price < m.price ? x : m);
+  return `<details class="phist"><summary>가격 기록 ${h.length}번 · 최저 ${won(lo.price)} (${esc(lo.date.slice(5).replace("-", "/"))})</summary><ul>${h.slice().reverse().map(x => `<li><span>${esc(x.date)}</span><span>${won(x.price)}</span></li>`).join("")}</ul></details>`; };
 const priceText = g => (OWNED.includes(g.decision) ? "확장 " : "") + priceValue(g);
 // 다가오는 한글판 펀딩 일정: { label, days }
 const nextFund = g => {
@@ -1065,11 +1094,11 @@ function detail(g) {
         <h2>${esc(g.name_ko)}</h2>
         <span class="en">${esc(g.name_en)}${b.year ? ` · ${b.year}` : ""}</span>
         <p class="facts dfacts">${facts.map(esc).join(" · ")}</p>
-        <div class="d-acts"><button class="chip primary" data-pnew="${esc(g.name_ko)}">+ 플레이 기록</button><button class="chip refresh" data-refresh="${g.id}">정보 업데이트</button></div>
+        <div class="d-acts"><button class="chip primary" data-pnew="${esc(g.name_ko)}">+ 플레이 기록</button><button class="chip refresh" data-refresh="${g.id}">정보 업데이트</button>${!OWNED.includes(g.decision) && g.editions.length ? `<button class="chip" data-price="${g.id}">가격만 확인</button>` : ""}<button class="chip" data-cmp="${g.id}" aria-pressed="${cmpIds().includes(g.id)}">${cmpIds().includes(g.id) ? "비교에서 빼기" : "비교에 담기"}</button></div>
         ${updNote(g)}
       </div>
     </div>
-    ${own ? "" : `<p class="price-line">${focusPrice(g).label} <strong>${priceValue(g)}</strong>${OWNED.includes(g.decision) ? "" : (() => { const e = g.editions.find(e => e.price_krw === shownPrice(g) && e.price_krw != null); return e ? ` <span class="small">${esc(e.name)}${e.checked ? ` · ${e.checked} 확인` : ""}</span>` : ""; })()}</p>`}
+    ${own ? "" : `<p class="price-line">${focusPrice(g).label} <strong>${priceValue(g)}</strong>${OWNED.includes(g.decision) ? "" : (() => { const e = g.editions.find(e => e.price_krw === shownPrice(g) && e.price_krw != null); return e ? ` <span class="small">${esc(e.name)}${e.checked ? ` · ${e.checked} 확인${e.checked_by ? ` (${esc(e.checked_by)})` : ""}` : ""}</span>` : ""; })()}</p>${priceHist(g)}`}
     ${b.mechanics.length ? `<div class="tags">${b.mechanics.map(m => `<span class="tag">${esc(m)}</span>`).join("")}</div>` : ""}
     ${ownedLine(g) ? `<p class="small owned-line">${esc(ownedLine(g))}</p>` : ""}
     ${decisionBar(g)}
@@ -1276,6 +1305,14 @@ function withToken(action) {
 document.addEventListener("click", e => {
   const u = e.target.closest("[data-refresh]");
   if (u) { withToken(() => requestUpdate(u.dataset.refresh)); return; }
+  const pr = e.target.closest("[data-price]");
+  if (pr) { withToken(() => requestPrice(pr.dataset.price)); return; }
+  const cm = e.target.closest("[data-cmp]");
+  if (cm) { const id = cm.dataset.cmp, ids = cmpIds(); setCmp(ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id].slice(-4)); renderDrawer(); return; }
+  const cr = e.target.closest("[data-cmprm]");
+  if (cr) { setCmp(cmpIds().filter(x => x !== cr.dataset.cmprm)); if (cmpIds().length) openCompare(); else closeDrawer(); return; }
+  if (e.target.closest("[data-cmpopen]")) { openCompare(); return; }
+  if (e.target.closest("[data-cmpclear]")) { setCmp([]); return; }
   const x = e.target.closest("[data-xd]");
   if (x) {
     const next = x.getAttribute("aria-pressed") === "true" ? "미분류" : x.dataset.xd;
@@ -1470,12 +1507,12 @@ function renderInterestBody() {
   const info = g => `${on("status") ? `<span class="small cline">${esc(iscope === "owned" && scopeStage(g) === "own" && !liveFund(g) ? ownLine(g) : statusLine(g))}</span>` : ""}${metaLine(g) ? `<span class="small">${esc(metaLine(g))}</span>` : ""}${sugg(g)}`;
   // 본판은 가졌고 확장을 사는 중(구매예정·배송 대기)이면 D-day처럼 '확장 구매'
   const xbuy = g => g.decision === "보유" && g.expansions.some(x => x.decision === "구매예정" || x.decision === "구매완료") ? `<span class="pill d-buy">확장 구매</span>` : "";
-  const badges = g => `<span class="cpills">${on("dday") ? ddayPill(g) : ""}${xbuy(g)}</span>${on("exp") ? expBadge(g) : ""}`;
+  const badges = g => `<span class="cpills">${on("dday") ? ddayPill(g) : ""}${xbuy(g)}${dropPill(g)}</span>${on("exp") ? expBadge(g) : ""}`;
   const row = g => istate.view === "tile"
     ? `<button class="ctile" data-open="${g.id}" aria-label="${esc(g.name_ko)}" title="${esc(g.name_ko)}">${thumb(g, "timg")}${badges(g)}${newDot(g)}</button>`
     : istate.view === "card"
     ? `<button class="ccard" data-open="${g.id}"><span class="cimgwrap">${thumb(g, "cimg")}${badges(g)}${newDot(g)}</span><span class="cname">${esc(g.name_ko)}</span>${info(g)}<span class="cb">${on("pill") ? pill(g.decision) : ""}</span></button>`
-    : `<button class="crow" data-open="${g.id}"><span class="cimgwrap cthumbwrap">${thumb(g, "cthumb")}${on("exp") ? expBadge(g) : ""}${newDot(g)}</span><span class="cmain"><span class="cname">${esc(g.name_ko)}</span>${info(g)}</span><span class="cb">${on("dday") ? ddayPill(g) : ""}${xbuy(g)}${on("pill") ? pill(g.decision) : ""}</span></button>`;
+    : `<button class="crow" data-open="${g.id}"><span class="cimgwrap cthumbwrap">${thumb(g, "cthumb")}${on("exp") ? expBadge(g) : ""}${newDot(g)}</span><span class="cmain"><span class="cname">${esc(g.name_ko)}</span>${info(g)}</span><span class="cb">${on("dday") ? ddayPill(g) : ""}${xbuy(g)}${dropPill(g)}${on("pill") ? pill(g.decision) : ""}</span></button>`;
   const by = ostateGroup();
   const sections = by !== "none"
     ? (() => { const m = new Map(); for (const g of items) for (const [t, k] of groupKeys(g, by)) { if (!m.has(t)) m.set(t, { k, list: [] }); m.get(t).list.push(g); } return [...m].sort((a, b) => a[1].k.localeCompare(b[1].k, "ko")).map(([t, v]) => ["grp", t, "", false, v.list]); })()
@@ -1520,7 +1557,7 @@ async function editRequests(mutate, message) {
   REQS = data;
 }
 const hiddenReqs = () => { try { return new Set(JSON.parse(store.get("req-hide", "[]"))); } catch { return new Set(); } };
-const reqName = r => r.type === "update" ? GAMES.find(g => g.id === r.game_id)?.name_ko ?? r.game_id : r.name;
+const reqName = r => r.type === "update" || r.type === "price" ? GAMES.find(g => g.id === r.game_id)?.name_ko ?? r.game_id : r.name;
 const minsAgo = t => Math.max(0, Math.floor((Date.now() - Date.parse(t)) / 60e3));
 function pendingHtml() {
   const hide = hiddenReqs();
@@ -1529,8 +1566,8 @@ function pendingHtml() {
   if (!list.length) return "";
   return `<section class="stage stage-adding"><h2 class="stage-h"><span class="stage-t">조사 중</span><span class="small">${list.length}개</span></h2><div class="clist">${list.map(r => {
     const fail = r.status === "실패", busy = r.status === "조사 중";
-    const what = r.type === "update" ? "정보 업데이트" : r.owned ? "보유로 추가" : "추가";
-    const line = fail ? `실패 · ${r.note ?? ""}` : busy ? `Claude가 조사 중 · ${minsAgo(r.started_at ?? r.requested_at)}분째` : `${minsAgo(r.requested_at)}분 전 요청 · 곧 시작`;
+    const what = r.type === "price" ? "가격 확인" : r.type === "update" ? "정보 업데이트" : r.owned ? "보유로 추가" : "추가";
+    const line = fail ? `실패 · ${r.note ?? ""}` : busy ? `${r.type === "price" ? "Gemini가 확인" : "Claude가 조사"} 중 · ${minsAgo(r.started_at ?? r.requested_at)}분째` : `${minsAgo(r.requested_at)}분 전 요청 · 곧 시작`;
     return `<div class="crow addp"><span class="cthumb addspin${fail ? " late" : busy ? "" : " wait"}" aria-hidden="true"></span><span class="cmain"><span class="cname">${esc(reqName(r))}</span><span class="small">${what} · ${esc(line)}</span></span><button class="chip" data-reqhide="${esc(r.id)}" aria-label="${esc(reqName(r))} 목록에서 빼기">✕</button></div>`;
   }).join("")}</div></section>`;
 }
@@ -1561,7 +1598,8 @@ async function pollReqs() {
     if (drawerOpen && ended.some(x => x.status === "완료" && x.game_id === selected)) renderDrawer();
     for (const x of ended) {
       const n = reqName(x), gname = GAMES.find(g => g.id === x.game_id)?.name_ko ?? n;
-      if (x.status === "실패") say(`'${n}' ${x.type === "update" ? "정보 업데이트" : "추가"} 실패: ${x.note ?? ""}`);
+      if (x.status === "실패") say(`'${n}' ${x.type === "price" ? "가격 확인" : x.type === "update" ? "정보 업데이트" : "추가"} 실패: ${x.note ?? ""}`);
+      else if (x.type === "price") say(`'${gname}' 가격 확인: ${x.note ?? ""}`, x.game_id);
       else if (x.type === "update") say(`'${gname}' 정보 업데이트 끝: ${x.note ?? ""}`, x.game_id);
       else say(x.note === "이미 있음" ? `'${gname}'은 이미 정리함에 있어요.` : `'${gname}' 추가됐어요.`, x.game_id);
     }
@@ -1576,7 +1614,11 @@ function requestAdd(name, owned) {
 }
 function requestUpdate(id) {
   return sendRequest(newReq({ type: "update", game_id: id }), x => x.type === "update" && x.game_id === id,
-    "정보 업데이트를 요청했어요. 5~10분 뒤 새로고침하면 반영돼요.");
+    "정보 업데이트를 요청했어요. 끝나면 여기서 알려드려요 (10분쯤).");
+}
+function requestPrice(id) {
+  return sendRequest(newReq({ type: "price", game_id: id }), x => x.type === "price" && x.game_id === id,
+    "가격 확인을 요청했어요. Gemini가 확인하면 알려드려요 (3~5분).");
 }
 document.addEventListener("click", e => {
   const a = e.target.closest("[data-addgame]");
@@ -1585,11 +1627,48 @@ document.addEventListener("click", e => {
   if (h) { store.set("req-hide", JSON.stringify([...hiddenReqs(), h.dataset.reqhide].slice(-50))); renderInterestBody(); }
 });
 
+// ---- 나란히 비교: 상세에서 담은 게임(최대 4개)을 항목별로 한 줄씩 ----
+const cmpIds = () => { try { const ids = JSON.parse(store.get("cmp", "[]")); return ids.filter(id => GAMES.some(g => g.id === id)); } catch { return []; } };
+function setCmp(ids) { store.set("cmp", JSON.stringify(ids)); renderCmpBar(); }
+function renderCmpBar() {
+  let bar = document.getElementById("cmpbar");
+  if (!bar) { document.body.insertAdjacentHTML("beforeend", '<div id="cmpbar" class="cmpbar" hidden></div>'); bar = document.getElementById("cmpbar"); }
+  const n = cmpIds().length;
+  bar.hidden = !n; document.body.classList.toggle("hascmp", !!n);
+  bar.innerHTML = n ? `<span class="small">비교 ${n}개</span><button class="chip primary" data-cmpopen>${n > 1 ? "나란히 보기" : "하나 더 담아 주세요"}</button><button class="chip" data-cmpclear aria-label="비교 비우기">✕</button>` : "";
+}
+function compareView() {
+  const gs = cmpIds().map(id => GAMES.find(g => g.id === id));
+  const row = (g, v, best, cls = "") => `<div class="cmprow${best ? " best" : ""}"><span class="cmpn">${esc(g.name_ko)}</span><span class="cmpv ${cls}">${v}</span></div>`;
+  const sec = (title, cells) => `<section class="cmpsec"><h3>${title}</h3>${cells}</section>`;
+  const prices = gs.map(g => focusPrice(g).price), lo = Math.min(...prices.filter(p => p != null));
+  const axes = [...new Set(gs.flatMap(g => (g.analysis?.fit || []).map(f => f.axis)))];
+  const score = (g, a) => g.analysis?.fit?.find(f => f.axis === a)?.score ?? null;
+  return `<h2>나란히 비교</h2>
+  <div class="cmphead">${gs.map(g => `<span class="cmpg">${thumb(g, "cthumb")}<button class="linkbtn" data-open="${g.id}">${esc(g.name_ko)}</button><button class="chip" data-cmprm="${g.id}" aria-label="${esc(g.name_ko)} 빼기">✕</button></span>`).join("")}</div>
+  ${gs.length < 2 ? '<p class="small">게임 상세에서 "비교에 담기"로 하나 더 담으면 나란히 볼 수 있어요.</p>' : ""}
+  ${sec("가격", gs.map((g, i) => row(g, `${esc(priceText(g))} ${dropPill(g)}`, gs.length > 1 && prices[i] === lo)).join(""))}
+  ${sec("추천", gs.map(g => row(g, `${g.analysis?.rec?.level ? `<span class="cmpwho"><span class="small">Claude</span>${recBadge(g.analysis.rec)}</span>` : ""}${g.analysis_gemini?.rec?.level ? `<span class="cmpwho"><span class="small">Gemini</span>${recBadge(g.analysis_gemini.rec)}</span>` : ""}` || "—")).join(""))}
+  ${sec("웨이트 · 인원 · 시간", gs.map(g => row(g, esc([g.basic.weight && `웨이트 ${g.basic.weight}`, g.basic.players && `${g.basic.players}명`, g.basic.time_min && `${g.basic.time_min}분`].filter(Boolean).join(" · ") || "—"))).join(""))}
+  ${sec("솔로", gs.map(g => row(g, esc(g.solo?.supported === false ? "솔로 없음" : g.solo?.mode || "—"))).join(""))}
+  ${axes.length ? sec("나와 맞는 정도 <span class=\"small\">(Claude 기준)</span>", axes.map(a => { const sc = gs.map(g => score(g, a)), hi = Math.max(...sc.filter(x => x != null)); return `<div class="cmpax">${esc(a)}</div>` + gs.map((g, i) => row(g, miniBar(sc[i], "cl"), gs.length > 1 && sc[i] != null && sc[i] === hi, "bars")).join(""); }).join("")) : ""}
+  ${sec("한 줄 판단", gs.map(g => row(g, esc(g.analysis?.rec?.why || g.analysis?.summary?.slice(0, 80) || "—"))).join(""))}`;
+}
+function openCompare() {
+  selected = null; drawerOpen = true;
+  document.getElementById("drawer-body").innerHTML = compareView();
+  document.getElementById("drawer").hidden = false;
+  document.body.classList.add("noscroll");
+  document.querySelector(".drawer-close").focus();
+}
+
 // 상세 패널
 let drawerOpen = false;
 function renderDrawer() {
+  if (selected === null && drawerOpen) { document.getElementById("drawer-body").innerHTML = compareView(); renderCmpBar(); return; }
   const g = GAMES.find(x => x.id === selected);
   if (!g) return closeDrawer();
+  renderCmpBar();
   document.getElementById("drawer-body").innerHTML = detail(g);
 }
 const applyDrawerSize = () => { const big = store.get("d-big", "0") === "1"; document.getElementById("drawer").classList.toggle("big", big); const b = document.querySelector(".drawer-size"); b.setAttribute("aria-pressed", big); b.textContent = big ? "옆으로 보기" : "크게 보기"; };
@@ -2335,7 +2414,7 @@ async function loadAll() {
     if (!r.ok) throw new Error(r.status);
     GAMES = await r.json();
     const [c, p, q] = await Promise.all(["collection.json", "plays.json", "requests.json"].map(f => ghRaw(f).then(x => x.ok ? x.json() : null).catch(() => null)));
-    COLL = c; PLAYS = Array.isArray(p) ? p : []; REQS = Array.isArray(q) ? q : []; watchReqs();
+    COLL = c; PLAYS = Array.isArray(p) ? p : []; REQS = Array.isArray(q) ? q : []; watchReqs(); renderCmpBar();
     selected = GAMES[0]?.id ?? null;
     route();
   } catch (err) { showGate(`데이터를 불러오지 못했어요 (${err.message}). 잠시 뒤 새로고침해 주세요.`); }
