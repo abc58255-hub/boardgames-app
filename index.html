@@ -687,6 +687,33 @@ button.cell { padding: 0; border: 0; cursor: zoom-in; display: block; }
 .pswipe .sw-del { background: var(--bad); }
 .pswipe .sw-del.confirm { font-size: .8rem; }
 .psort { flex: none; }
+.pq { flex: 1 1 10em; min-width: 0; font: inherit; font-size: .85rem; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+.pviews { flex-wrap: wrap; }
+/* 사진 모아 보기 */
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; max-width: 760px; }
+.pgcell { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: var(--paper); cursor: pointer; }
+.pgcell img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* 게임별 점수 변화 */
+.schart { display: grid; gap: 4px; }
+.schart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.schart .ax { font-size: 11px; fill: var(--muted); font-family: var(--f-data); }
+.schart .grid { stroke: var(--line); stroke-width: 1; }
+.schart .ln { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.schart .pt { fill: var(--accent); stroke: var(--card); stroke-width: 2; }
+.schart .hit { fill: transparent; }
+/* 연말 결산 */
+.ysum { display: grid; gap: 16px; max-width: 760px; }
+.ysum h3 { margin: 0 0 6px; font-size: .95rem; }
+.ysum .stile { background: var(--card); border: 1px solid var(--line); }
+.rk { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.rk li { display: grid; grid-template-columns: minmax(0, 8em) 1fr auto; gap: 10px; align-items: center; font-size: .88rem; }
+.rk .rn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk .rb { height: 8px; border-radius: 4px; background: var(--paper); overflow: hidden; }
+.rk .rb i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.rk .rc { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); font-size: .8rem; }
+.ytop { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: .88rem; }
+.ytop li { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.ytop .yg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .collage .w4 { grid-column: span 4; }
 .pfsec { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
 .pfsec h3 { margin: 0; font-size: .95rem; }
@@ -1082,7 +1109,7 @@ function playStats(name) {
       [coop.length >= scored.length && coop.length ? "협력 성공률" : "승률", coop.length >= scored.length && coop.length ? `${Math.round(coop.filter(p => p.result === "성공").length / coop.length * 100)}%` : scored.length ? `${Math.round(scored.filter(p => winners(p).has("나")).length / scored.length * 100)}%` : "—"],
       ["최고 점수", mine.length ? `${Math.max(...mine)}점` : "—"],
       ["평균 점수", mine.length ? `${Math.round(avg(mine) * 10) / 10}점` : "—"],
-      ["첫 플레이", ps[0]?.date ?? "—"],
+      ["첫 플레이", ps[0]?.date ? `${ps[0].date.slice(0, 4) === TODAY.slice(0, 4) ? "" : ps[0].date.slice(2, 4) + "년 "}${Number(ps[0].date.slice(5, 7))}월 ${Number(ps[0].date.slice(8))}일` : "—"],
       ["마지막 플레이", last ? (days(last) === 0 ? "오늘" : `${-days(last)}일 전`) : "—"],
       ["평균 별점", rated.length ? `★ ${Math.round(avg(rated) * 10) / 10}` : "—"]
     ],
@@ -1751,7 +1778,7 @@ function hydratePhotos(root) {
   root.querySelectorAll("img[data-ghimg]").forEach(async img => { const u = await photoURL(img.dataset.ghimg); if (u) img.src = u; });
 }
 let PLAYS = [];
-const pstate = { open: new Set(), view: store.get("p-view", "list"), sort: store.get("p-sort", "new"), month: TODAY.slice(0, 7), day: null, del: null, swiped: null };
+const pstate = { open: new Set(), view: store.get("p-view", "list"), sort: store.get("p-sort", "new"), q: "", year: Number(TODAY.slice(0, 4)), month: TODAY.slice(0, 7), day: null, del: null, swiped: null };
 const stamp = p => p.date + (p.created ?? "");
 const PSORTS = {
   new: ["최신순", (a, b) => stamp(b).localeCompare(stamp(a))],
@@ -1860,18 +1887,23 @@ function renderPlays() {
     <div class="ctools">
       <button class="chip primary" data-pnew>+ 플레이 기록하기</button>
       <button id="p-timerbar" class="chip tbar" data-pnew hidden>⏱ <span class="tlive">0:00</span> 진행 중 · 기록하기</button>
-      <div class="seg" role="group" aria-label="보기 방식">${[["list", "목록"], ["cal", "달력"]].map(([v, t]) => `<button class="chip" data-pview="${v}" aria-pressed="${pstate.view === v}">${t}</button>`).join("")}</div>
-      ${pstate.view === "list" ? `<select class="psort" data-psort aria-label="정렬">${Object.entries(PSORTS).map(([k, [t]]) => `<option value="${k}"${pstate.sort === k ? " selected" : ""}>${t}</option>`).join("")}</select>` : ""}
+      <div class="seg pviews" role="group" aria-label="보기 방식">${[["list", "목록"], ["cal", "달력"], ["game", "게임별"], ["photo", "사진"], ["year", "결산"]].map(([v, t]) => `<button class="chip" data-pview="${v}" aria-pressed="${pstate.view === v}">${t}</button>`).join("")}</div>
+      ${pstate.view === "list" ? `<select class="psort" data-psort aria-label="정렬">${Object.entries(PSORTS).map(([k, [t]]) => `<option value="${k}"${pstate.sort === k ? " selected" : ""}>${t}</option>`).join("")}</select><input id="p-q" class="pq" type="search" placeholder="게임·사람·장소·소감 검색" value="${esc(pstate.q)}" aria-label="기록 검색">` : ""}
       <span class="small">총 ${PLAYS.length}회 · 이번 달 ${month}회</span>
     </div>
     <div id="p-body"></div>`;
   renderPlaysBody(); renderTimer();
 }
 function renderPlaysBody() {
-  const sorted = [...PLAYS].sort((PSORTS[pstate.sort] ?? PSORTS.new)[1]);
+  const q = pstate.q.trim().toLowerCase();
+  const hit = p => !q || [p.game, p.place, p.oneline, p.review, ...(p.players || []).map(x => x.name), ...(p.expansions || [])].filter(Boolean).join(" ").toLowerCase().includes(q);
+  const sorted = PLAYS.filter(hit).sort((PSORTS[pstate.sort] ?? PSORTS.new)[1]);
   const el = document.getElementById("p-body");
+  if (pstate.view === "game") { el.innerHTML = gameView(); return hydratePhotos(el); }
+  if (pstate.view === "photo") { el.innerHTML = photoView(); return el.querySelectorAll("[data-lazyimg]").forEach(i => lazyIO.observe(i)); }
+  if (pstate.view === "year") { el.innerHTML = yearView(); return; }
   if (pstate.view === "list") {
-    el.innerHTML = sorted.length ? `<div class="plist">${sorted.map(playCard).join("")}</div>` : `<p class="none">아직 기록이 없어요. [+ 플레이 기록하기]로 첫 판을 남겨 보세요.</p>`;
+    el.innerHTML = sorted.length ? `<div class="plist">${sorted.map(playCard).join("")}</div>` : PLAYS.length ? `<p class="none">'${esc(pstate.q.trim())}'에 맞는 기록이 없어요.</p>` : `<p class="none">아직 기록이 없어요. [+ 플레이 기록하기]로 첫 판을 남겨 보세요.</p>`;
     return hydratePhotos(el);
   }
   const [y, m] = pstate.month.split("-").map(Number);
@@ -1893,6 +1925,70 @@ function renderPlaysBody() {
     <div class="calgrid">${["일", "월", "화", "수", "목", "금", "토"].map(w => `<span class="cw">${w}</span>`).join("")}${cells.join("")}</div>
     ${pstate.day ? `<h3 class="sec-title">${esc(pstate.day)}</h3>${dayList.length ? `<div class="plist">${dayList.map(playCard).join("")}</div>` : `<p class="none">이날 기록이 없어요.</p>`}` : ""}`;
   hydratePhotos(el);
+}
+
+// ---- 게임별: 게임마다 통계 칸 + 내 점수 변화 ----
+const myScore = p => { const v = (p.players || []).find(x => x.name === "나")?.score; return typeof v === "number" ? v : null; };
+function scoreChart(ps) {
+  const pts = ps.filter(p => myScore(p) != null);
+  if (pts.length < 2) return "";
+  const W = 320, H = 110, L = 34, R = 10, T = 10, B = 22, v = pts.map(myScore);
+  let lo = Math.min(...v), hi = Math.max(...v); if (lo === hi) { lo -= 1; hi += 1; }
+  const X = i => L + (W - L - R) * i / (pts.length - 1), Y = s => T + (H - T - B) * (1 - (s - lo) / (hi - lo));
+  const fmt = d => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`;
+  return `<div class="schart"><span class="small">내 점수 변화</span><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="내 점수 ${v.join(", ")}">
+    ${[hi, lo].map(s => `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(s)}" y2="${Y(s)}"/><text class="ax" x="${L - 6}" y="${Y(s) + 4}" text-anchor="end">${Math.round(s)}</text>`).join("")}
+    <polyline class="ln" points="${pts.map((p, i) => `${X(i)},${Y(myScore(p))}`).join(" ")}"/>
+    ${pts.map((p, i) => `<g><title>${p.date} · ${myScore(p)}점</title><circle class="hit" cx="${X(i)}" cy="${Y(myScore(p))}" r="12"/><circle class="pt" cx="${X(i)}" cy="${Y(myScore(p))}" r="4.5"/></g>`).join("")}
+    <text class="ax" x="${L}" y="${H - 4}">${fmt(pts[0].date)}</text><text class="ax" x="${W - R}" y="${H - 4}" text-anchor="end">${fmt(pts.at(-1).date)}</text>
+  </svg></div>`;
+}
+function gameView() {
+  if (!PLAYS.length) return `<p class="none">아직 기록이 없어요.</p>`;
+  const rows = [...new Set(PLAYS.map(p => p.game))].map(n => ({ n, st: playStats(n), ps: PLAYS.filter(p => p.game === n).sort((a, b) => stamp(a).localeCompare(stamp(b))) }))
+    .sort((a, b) => b.st.n - a.st.n || a.n.localeCompare(b.n, "ko"));
+  return `<div class="plist">${rows.map(({ n, st, ps }) => {
+    const t = Object.fromEntries(st.tiles), win = t["승률"] ?? t["협력 성공률"];
+    return `<article class="pcard2"><details>
+      <summary>${imgTag(gameImage(n), 'class="pthumb"') || `<span class="pthumb noimg">${esc(n.slice(0, 1))}</span>`}
+        <span class="pc-main"><span class="pc-top"><b>${esc(n)}</b></span><span class="pc-line">${st.n}회<span class="dot">·</span>마지막 ${esc(t["마지막 플레이"])}${t["최고 점수"] !== "—" ? `<span class="dot">·</span>최고 ${esc(t["최고 점수"])}` : ""}</span></span>
+        <span class="pc-side">${win && win !== "—" ? `<span class="pill d-none">${t["승률"] ? "승률" : "성공률"} ${esc(win)}</span>` : ""}</span>
+      </summary>
+      <div class="pc-more"><div class="stiles">${st.tiles.map(([k, v]) => `<div class="stile"><span class="k">${k}</span><b>${esc(v)}</b></div>`).join("")}</div>${scoreChart(ps)}</div>
+    </details></article>`;
+  }).join("")}</div>`;
+}
+// ---- 사진 모아 보기: 화면에 보일 때만 받아 온다 ----
+const lazyIO = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; lazyIO.unobserve(e.target); photoURL(e.target.dataset.lazyimg).then(u => { if (u) e.target.src = u; }); }), { rootMargin: "400px" });
+function photoView() {
+  const all = [...PLAYS].sort(PSORTS.new[1]).flatMap(p => photosOf(p).map(ph => ({ p, ph })));
+  return all.length ? `<div class="pgrid">${all.map(({ p, ph }) => `<button type="button" class="pgcell" data-pgo="${esc(p.id)}" aria-label="${esc(p.game)} ${shortDate(p.date)} 기록 보기"><img data-lazyimg="${esc(ph.path)}" alt="" style="${cropStyle(ph.crop)}"></button>`).join("")}</div>` : `<p class="none">아직 올린 사진이 없어요.</p>`;
+}
+// ---- 연말 결산 ----
+const countBy = list => Object.entries(list.reduce((m, k) => (m[k] = (m[k] || 0) + 1, m), {})).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ko"));
+const rankList = (rows, unit) => { const top = rows[0]?.[1] || 1; return `<ol class="rk">${rows.slice(0, 5).map(([k, c]) => `<li><span class="rn">${esc(k)}</span><span class="rb"><i style="width:${c / top * 100}%"></i></span><span class="rc">${c}${unit}</span></li>`).join("")}</ol>`; };
+function yearView() {
+  const y = String(pstate.year), ps = PLAYS.filter(p => p.date?.startsWith(y));
+  const head = `<div class="calhead"><button class="chip" data-pyear="-1" aria-label="이전 해">‹</button><strong>${y}년 결산</strong><button class="chip" data-pyear="1" aria-label="다음 해"${pstate.year >= Number(TODAY.slice(0, 4)) ? " disabled" : ""}>›</button></div>`;
+  if (!ps.length) return `<div class="ysum">${head}<p class="none">이 해에는 기록이 없어요.</p></div>`;
+  const mins = ps.reduce((a, p) => a + (p.minutes || 0), 0), rated = ps.map(p => p.rating).filter(Boolean);
+  const spent = GAMES.flatMap(g => g.orders || []).filter(o => o.date?.startsWith(y));
+  const tiles = [
+    ["플레이", `${ps.length}판`], ["총 시간", mins ? `${Math.floor(mins / 60)}시간 ${mins % 60}분` : "—"], ["게임", `${new Set(ps.map(p => p.game)).size}종`],
+    ["처음 해 본 게임", `${ps.filter(isFirstPlay).length}종`], ["평균 별점", rated.length ? `★ ${Math.round(rated.reduce((a, b) => a + b, 0) / rated.length * 10) / 10}` : "—"], ["쓴 돈", spent.length ? won(sumPaid(spent)) : "—"]
+  ];
+  const months = Array.from({ length: 12 }, (_, i) => [i + 1, ps.filter(p => Number(p.date.slice(5, 7)) === i + 1).length]), top = Math.max(1, ...months.map(m => m[1]));
+  const people = countBy(ps.flatMap(p => (p.players || []).map(x => x.name).filter(n => n !== "나" && n !== BOT)));
+  const placesY = countBy(ps.map(p => p.place).filter(Boolean));
+  const best = [...ps].filter(p => p.rating).sort((a, b) => b.rating - a.rating || stamp(b).localeCompare(stamp(a))).slice(0, 3);
+  return `<div class="ysum">${head}
+    <div class="stiles">${tiles.map(([k, v]) => `<div class="stile"><span class="k">${k}</span><b>${esc(v)}</b></div>`).join("")}</div>
+    <section><h3>달마다</h3><div class="sbars" role="img" aria-label="${y}년 달마다 플레이 횟수">${months.map(([m, c]) => `<div class="sbar" title="${m}월: ${c}판"><i style="height:${c / top * 100}%"></i><span>${m}</span></div>`).join("")}</div></section>
+    <section><h3>많이 한 게임</h3>${rankList(countBy(ps.map(p => p.game)), "판")}</section>
+    ${people.length ? `<section><h3>함께한 사람</h3>${rankList(people, "판")}</section>` : ""}
+    ${placesY.length ? `<section><h3>자주 간 곳</h3>${rankList(placesY, "판")}</section>` : ""}
+    ${best.length ? `<section><h3>별점 높은 판</h3><ul class="ytop">${best.map(p => `<li><span class="pst">${"★".repeat(p.rating)}</span><b class="yg">${esc(p.game)}</b><span class="small nowrap">${shortDate(p.date)}</span></li>`).join("")}</ul></section>` : ""}
+  </div>`;
 }
 
 // ---- 입력·수정 폼 (한 화면) ----
@@ -2305,12 +2401,16 @@ async function deletePlay(id) {
 }
 
 document.addEventListener("click", e => { const pn = e.target.closest("[data-pnew]"); if (pn) { if (drawerOpen) closeDrawer(); openPlayForm(null, pn.dataset.pnew || undefined); } });
+document.getElementById("plays").addEventListener("input", e => { if (e.target.id === "p-q") { pstate.q = e.target.value; pstate.swiped = null; renderPlaysBody(); } });
 document.getElementById("plays").addEventListener("change", e => { if (e.target.matches("[data-psort]")) { pstate.sort = e.target.value; store.set("p-sort", pstate.sort); pstate.swiped = null; renderPlaysBody(); } });
 document.getElementById("plays").addEventListener("click", e => {
   const ed = e.target.closest("[data-pedit]"); if (ed) { setSwiped(null); return openPlayForm(ed.dataset.pedit); }
   const v = e.target.closest("[data-pview]"); if (v) { pstate.view = v.dataset.pview; store.set("p-view", pstate.view); return renderPlays(); }
   const mo = e.target.closest("[data-pmonth]");
   if (mo) { const [y, m] = pstate.month.split("-").map(Number); const d = new Date(y, m - 1 + Number(mo.dataset.pmonth), 1); pstate.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; pstate.day = null; return renderPlaysBody(); }
+  const yr = e.target.closest("[data-pyear]"); if (yr) { pstate.year += Number(yr.dataset.pyear); return renderPlaysBody(); }
+  const go = e.target.closest("[data-pgo]");
+  if (go) { const id = go.dataset.pgo; pstate.view = "list"; store.set("p-view", "list"); pstate.q = ""; pstate.open.add(id); renderPlays(); document.querySelector(`[data-pid="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" }); return; }
   const dy = e.target.closest("[data-pday]"); if (dy) { pstate.day = pstate.day === dy.dataset.pday ? null : dy.dataset.pday; return renderPlaysBody(); }
   const dl = e.target.closest("[data-pdel]");
   if (dl) { const id = dl.dataset.pdel; if (pstate.del !== id) { pstate.del = id; return renderPlaysBody(); } return withToken(() => deletePlay(id)); }
