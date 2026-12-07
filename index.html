@@ -1253,7 +1253,7 @@ async function saveChange(id, apply) {
     if (!put.ok) throw new Error(`저장하지 못했어요 (${put.status}).`);
     GAMES = data; route();
     say(`저장했어요: ${event}. 공개 페이지에 반영되기까지 1~2분 걸려요.${focusPaid ? " 금액 칸에 실제 낸 금액을 넣고 '저장'을 눌러 주세요." : ""}`);
-    if (focusPaid) { const inp = document.querySelector('[data-of="paid_krw"]'); inp?.closest(".orow")?.classList.add("flash"); inp?.scrollIntoView({ block: "center" }); inp?.focus({ preventScroll: true }); }
+    if (focusPaid) { const ins = [...document.querySelectorAll('[data-of="paid_krw"]')], inp = ins.find(i => !i.value) ?? ins[0]; inp?.closest(".orow")?.classList.add("flash"); inp?.scrollIntoView({ block: "center" }); inp?.focus({ preventScroll: true }); }
   } catch (err) { route(); say(err.message); }
 }
 
@@ -1280,6 +1280,7 @@ const saveDecision = (id, d) => saveChange(id, g => {
     (g.orders ??= []).unshift({ date: payDate(f), type: "본판", package: g.name_ko, includes: [], paid_krw: null, where: f?.platform ?? null, delivery: f?.estimated_delivery ?? null, received: false });
     note = ` · 결제일 ${payDate(f)} 기록`; focusPaid = true;
   }
+  if ((d === "보유" || d === "구매완료") && (g.orders || []).some(o => o.type !== "확장" && o.paid_krw == null)) focusPaid = true;
   return `분류 변경: ${prev} → ${d}${note}`;
 });
 const saveExpansion = (id, name, d) => saveChange(id, g => {
@@ -1306,6 +1307,7 @@ const saveExpansion = (id, name, d) => saveChange(id, g => {
     (g.orders ??= []).unshift({ date: payDate(f), type: "확장", package: tier ? x.bundle : x.name, includes: members.map(e => e.name), paid_krw: tier ? tier.price_krw : x.price_krw ?? null, where: f?.platform ?? null, delivery: f?.estimated_delivery ?? null, received: false });
     note = ` · 결제일 ${payDate(f)} 기록${tier ? ` (묶음 '${x.bundle}' ${members.length}종)` : ""}`; focusPaid = true;
   }
+  if ((d === "보유" || d === "구매완료") && (g.orders || []).some(o => coversX(o, x) && o.paid_krw == null)) focusPaid = true;
   return `확장 '${name}' 분류: ${prev} → ${d}${note}`;
 });
 
