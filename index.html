@@ -84,6 +84,7 @@ select { font: inherit; font-size: .85rem; padding: 5px 8px; border-radius: 8px;
 
 .list { display: grid; gap: 8px; }
 .entry { text-align: left; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; cursor: pointer; display: grid; gap: 6px; }
+.orow.flash { box-shadow: 0 0 0 2px var(--accent); border-radius: 8px; }
 .entry[aria-current="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .entry .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .entry .name { font-weight: 700; }
@@ -1224,7 +1225,9 @@ const say = (msg, openId) => {
 };
 
 // apply(g) 는 저장소에서 막 읽은 게임을 고치고 타임라인 문구를 돌려준다. 바뀐 게 없으면 null.
+let focusPaid = false; // 이번 저장에서 구매 기록이 새로 생기면 금액 칸으로 데려간다
 async function saveChange(id, apply) {
+  focusPaid = false;
   // shortcut: contents API only returns files under 1MB inline; switch to the blobs API if games.json grows past that
   const api = `https://api.github.com/repos/${REPO}/contents/games.json`;
   const headers = { Authorization: `Bearer ${getToken()}`, Accept: "application/vnd.github+json" };
@@ -1249,7 +1252,8 @@ async function saveChange(id, apply) {
     if (put.status === 403 || put.status === 404) { setToken(null); throw new Error("이 토큰에는 저장소 쓰기 권한이 없어요. 토큰 권한을 고친 뒤 다시 누르면 토큰을 새로 입력할 수 있어요."); }
     if (!put.ok) throw new Error(`저장하지 못했어요 (${put.status}).`);
     GAMES = data; route();
-    say(`저장했어요: ${event}. 공개 페이지에 반영되기까지 1~2분 걸려요.${event.endsWith("→ 구매완료") ? " 어떤 패키지로 샀는지 Claude에게 알려주면 금액 정리에 기록할게요." : ""}`);
+    say(`저장했어요: ${event}. 공개 페이지에 반영되기까지 1~2분 걸려요.${focusPaid ? " 금액 칸에 실제 낸 금액을 넣고 '저장'을 눌러 주세요." : ""}`);
+    if (focusPaid) { const inp = document.querySelector('[data-of="paid_krw"]'); inp?.closest(".orow")?.classList.add("flash"); inp?.scrollIntoView({ block: "center" }); inp?.focus({ preventScroll: true }); }
   } catch (err) { route(); say(err.message); }
 }
 
@@ -1266,11 +1270,15 @@ const saveDecision = (id, d) => saveChange(id, g => {
     const got = g.expansions.filter(x => x.decision === "구매완료" && !openX.some(o => coversX(o, x)));
     got.forEach(x => { x.decision = "보유"; });
     if (got.length) note = ` · 같이 산 확장 ${got.length}개도 보유로`;
+    if (prev !== "구매완료" && !(g.orders || []).some(o => o.type !== "확장")) {
+      (g.orders ??= []).unshift({ date: TODAY, type: "본판", package: g.name_ko, includes: [], paid_krw: null, where: null, delivery: null, received: true });
+      note += " · 구매 기록 추가"; focusPaid = true;
+    }
   }
   if (d === "구매완료" && !(g.orders || []).some(o => o.type !== "확장" && !o.received)) {
     const f = liveFund(g);
     (g.orders ??= []).unshift({ date: payDate(f), type: "본판", package: g.name_ko, includes: [], paid_krw: null, where: f?.platform ?? null, delivery: f?.estimated_delivery ?? null, received: false });
-    note = ` · 결제일 ${payDate(f)} 기록`;
+    note = ` · 결제일 ${payDate(f)} 기록`; focusPaid = true;
   }
   return `분류 변경: ${prev} → ${d}${note}`;
 });
@@ -1286,13 +1294,17 @@ const saveExpansion = (id, name, d) => saveChange(id, g => {
     if (xs.length ? xs.every(e => e.decision === "보유") : !g.expansions.some(e => e.decision === "구매완료")) o.received = true;
   }
   let note = "";
+  if (d === "보유" && prev !== "구매완료" && !(g.orders || []).some(o => coversX(o, x))) {
+    (g.orders ??= []).unshift({ date: TODAY, type: "확장", package: x.name, includes: [x.name], paid_krw: x.price_krw ?? null, where: null, delivery: null, received: true });
+    note = " · 구매 기록 추가"; focusPaid = true;
+  }
   if (d === "구매완료" && !(g.orders || []).some(o => coversX(o, x))) {
     const f = liveFund(g);
     const tier = asBundle && x.bundle && g.fundings.flatMap(f => f.tiers).find(t => t.name === x.bundle);
     const members = tier ? g.expansions.filter(e => e.bundle === x.bundle) : [x];
     members.forEach(e => { e.decision = "구매완료"; });
     (g.orders ??= []).unshift({ date: payDate(f), type: "확장", package: tier ? x.bundle : x.name, includes: members.map(e => e.name), paid_krw: tier ? tier.price_krw : x.price_krw ?? null, where: f?.platform ?? null, delivery: f?.estimated_delivery ?? null, received: false });
-    note = ` · 결제일 ${payDate(f)} 기록${tier ? ` (묶음 '${x.bundle}' ${members.length}종)` : ""}`;
+    note = ` · 결제일 ${payDate(f)} 기록${tier ? ` (묶음 '${x.bundle}' ${members.length}종)` : ""}`; focusPaid = true;
   }
   return `확장 '${name}' 분류: ${prev} → ${d}${note}`;
 });
@@ -2393,7 +2405,7 @@ function renderMoney() {
           <td class="m-del">${o.received ? "받음" : `대기${o.delivery ? ` · ${esc(o.delivery)}` : ""}`}</td>
         </tr>`).join("")}
       </tbody>`).join("")}
-    </table></div>` : `<p class="none">아직 기록된 구매가 없어요. 관심 게임에서 '구매완료'를 누르면 결제일(펀딩이면 결제 예정일) 기준으로 구매 기록이 생기고, 상세 화면에서 금액을 입력할 수 있어요.</p>`}
+    </table></div>` : `<p class="none">아직 기록된 구매가 없어요. 관심 게임을 '구매완료'나 '보유'로 바꾸면 구매 기록이 생기고, 상세 화면에서 금액을 입력할 수 있어요.</p>`}
   </section>
 
   <section>
