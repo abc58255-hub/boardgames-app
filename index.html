@@ -674,6 +674,19 @@ button.cell { padding: 0; border: 0; cursor: zoom-in; display: block; }
 .cellbar button:disabled { opacity: .35; cursor: default; }
 .pcard.has-photos { grid-template-columns: 1fr; }
 .pacts { display: flex; gap: 14px; }
+/* 왼쪽으로 밀면 뒤에서 수정·삭제가 나온다 */
+.pcard2 { position: relative; overflow: hidden; }
+.pcard2 > details { position: relative; z-index: 1; background: var(--card); border-radius: 12px; transition: transform .2s ease; }
+.pcard2.dragging > details { transition: none; }
+.pcard2.swiped > details { transform: translateX(-148px); }
+.pcard2 summary { touch-action: pan-y; }
+.pswipe { position: absolute; inset: 0 0 0 auto; display: flex; width: 148px; }
+.pcard2:not(.swiped):not(.dragging) .pswipe { visibility: hidden; }
+.pswipe button { flex: 1; border: 0; font: inherit; font-size: .9rem; font-weight: 600; color: var(--card); cursor: pointer; padding: 0 6px; line-height: 1.3; }
+.pswipe .sw-edit { background: var(--own); }
+.pswipe .sw-del { background: var(--bad); }
+.pswipe .sw-del.confirm { font-size: .8rem; }
+.psort { flex: none; }
 .collage .w4 { grid-column: span 4; }
 .pfsec { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
 .pfsec h3 { margin: 0; font-size: .95rem; }
@@ -1738,7 +1751,15 @@ function hydratePhotos(root) {
   root.querySelectorAll("img[data-ghimg]").forEach(async img => { const u = await photoURL(img.dataset.ghimg); if (u) img.src = u; });
 }
 let PLAYS = [];
-const pstate = { open: new Set(), view: store.get("p-view", "list"), month: TODAY.slice(0, 7), day: null, del: null };
+const pstate = { open: new Set(), view: store.get("p-view", "list"), sort: store.get("p-sort", "new"), month: TODAY.slice(0, 7), day: null, del: null, swiped: null };
+const stamp = p => p.date + (p.created ?? "");
+const PSORTS = {
+  new: ["최신순", (a, b) => stamp(b).localeCompare(stamp(a))],
+  old: ["오래된순", (a, b) => stamp(a).localeCompare(stamp(b))],
+  game: ["게임 이름순", (a, b) => (a.game || "").localeCompare(b.game || "", "ko") || stamp(b).localeCompare(stamp(a))],
+  rating: ["별점 높은순", (a, b) => (b.rating || 0) - (a.rating || 0) || stamp(b).localeCompare(stamp(a))],
+  time: ["오래 한 순", (a, b) => (b.minutes || 0) - (a.minutes || 0) || stamp(b).localeCompare(stamp(a))]
+};
 let pform = null;
 
 // 사진은 [{ path, w, h }] (w·h: 1 또는 2칸). 예전 기록의 photo 하나도 읽어 준다
@@ -1777,7 +1798,10 @@ function playCard(p) {
   const bot = ps.find(x => x.name === BOT), board = ps.length > 1 && ps.some(x => x.rank || typeof x.score === "number")
     ? `<ol class="pboard">${[...ps].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99) || (b.score ?? -1e9) - (a.score ?? -1e9)).map(x => `<li class="${w.has(x.name) ? "win" : ""}"><span class="pr">${x.rank ?? ""}</span><span class="pn">${x.name === BOT ? "🤖 " : ""}${esc(x.name)}</span><span class="psc">${typeof x.score === "number" ? x.score : ""}</span></li>`).join("")}</ol>` : "";
   const meta = [p.minutes && `⏱ ${p.minutes}분`, p.expansions?.length && `🧩 ${p.expansions.map(esc).join(", ")}`, m === "solo" && !bot && typeof ps[0]?.score === "number" && `내 점수 ${ps[0].score}점`].filter(Boolean).join(`<span class="dot">·</span>`);
-  return `<article class="pcard2"><details${pstate.open.has(p.id) ? " open" : ""} data-pid="${esc(p.id)}">
+  const del = pstate.del === p.id;
+  return `<article class="pcard2${pstate.swiped === p.id ? " swiped" : ""}" data-swipe="${esc(p.id)}">
+    <div class="pswipe"${pstate.swiped === p.id ? "" : " inert"}><button type="button" class="sw-edit" data-pedit="${esc(p.id)}">수정</button><button type="button" class="sw-del${del ? " confirm" : ""}" data-pdel="${esc(p.id)}">${del ? "한 번 더<br>누르면 삭제" : "삭제"}</button></div>
+    <details${pstate.open.has(p.id) ? " open" : ""} data-pid="${esc(p.id)}">
     <summary>
       ${thumb}
       <span class="pc-main">
@@ -1796,6 +1820,37 @@ function playCard(p) {
     </div>
   </details></article>`;
 }
+// 기록 카드를 왼쪽으로 밀면 수정·삭제 버튼이 나온다 (가로로 움직일 때만, 세로 스크롤은 그대로)
+let sw = null;
+const setSwiped = id => { pstate.swiped = id; if (!id) pstate.del = null; document.querySelectorAll("[data-swipe]").forEach(c => { const on = c.dataset.swipe === id; c.classList.toggle("swiped", on); c.querySelector(".pswipe").inert = !on; }); };
+document.addEventListener("pointerdown", e => {
+  const card = e.target.closest("[data-swipe]");
+  if (pstate.swiped && (!card || card.dataset.swipe !== pstate.swiped)) setSwiped(null);
+  if (!card || !e.target.closest("summary") || e.button > 0) return;
+  sw = { card, x: e.clientX, y: e.clientY, base: card.classList.contains("swiped") ? -148 : 0, on: false };
+});
+document.addEventListener("pointermove", e => {
+  if (!sw) return;
+  const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+  if (!sw.on) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; } if (Math.abs(dx) < 10) return; sw.on = true; sw.card.classList.add("dragging"); }
+  sw.dx = Math.max(-170, Math.min(0, sw.base + dx));
+  sw.card.querySelector("details").style.transform = `translateX(${sw.dx}px)`;
+});
+const swEnd = () => {
+  if (!sw) return;
+  const { card, on, dx } = sw; sw = null;
+  if (!on) return;
+  card.classList.remove("dragging"); card.querySelector("details").style.transform = "";
+  setSwiped(dx < -60 ? card.dataset.swipe : null);
+  card.dataset.justswiped = "1"; setTimeout(() => delete card.dataset.justswiped, 0);
+};
+document.addEventListener("pointerup", swEnd);
+document.addEventListener("pointercancel", swEnd);
+// 밀고 난 직후의 클릭은 카드를 펼치지 않는다. 밀려 있는 카드를 누르면 닫기만
+document.addEventListener("click", e => {
+  const card = e.target.closest("[data-swipe]"); if (!card || !e.target.closest("summary")) return;
+  if (card.dataset.justswiped || card.classList.contains("swiped")) { e.preventDefault(); e.stopPropagation(); setSwiped(null); }
+}, true);
 // 펼친 기록은 다시 그려도 펼친 채로
 document.addEventListener("toggle", e => { const id = e.target.dataset?.pid; if (id == null) return; e.target.open ? pstate.open.add(id) : pstate.open.delete(id); if (e.target.open) hydratePhotos(e.target); }, true);
 
@@ -1806,13 +1861,14 @@ function renderPlays() {
       <button class="chip primary" data-pnew>+ 플레이 기록하기</button>
       <button id="p-timerbar" class="chip tbar" data-pnew hidden>⏱ <span class="tlive">0:00</span> 진행 중 · 기록하기</button>
       <div class="seg" role="group" aria-label="보기 방식">${[["list", "목록"], ["cal", "달력"]].map(([v, t]) => `<button class="chip" data-pview="${v}" aria-pressed="${pstate.view === v}">${t}</button>`).join("")}</div>
+      ${pstate.view === "list" ? `<select class="psort" data-psort aria-label="정렬">${Object.entries(PSORTS).map(([k, [t]]) => `<option value="${k}"${pstate.sort === k ? " selected" : ""}>${t}</option>`).join("")}</select>` : ""}
       <span class="small">총 ${PLAYS.length}회 · 이번 달 ${month}회</span>
     </div>
     <div id="p-body"></div>`;
   renderPlaysBody(); renderTimer();
 }
 function renderPlaysBody() {
-  const sorted = [...PLAYS].sort((a, b) => (b.date + (b.created ?? "")).localeCompare(a.date + (a.created ?? "")));
+  const sorted = [...PLAYS].sort((PSORTS[pstate.sort] ?? PSORTS.new)[1]);
   const el = document.getElementById("p-body");
   if (pstate.view === "list") {
     el.innerHTML = sorted.length ? `<div class="plist">${sorted.map(playCard).join("")}</div>` : `<p class="none">아직 기록이 없어요. [+ 플레이 기록하기]로 첫 판을 남겨 보세요.</p>`;
@@ -2087,7 +2143,7 @@ function renderPhActs() {
   cellsOf().forEach(c => c.classList.toggle("selected", c.dataset.k === psel));
   if (!box) return;
   box.hidden = i < 0;
-  box.innerHTML = i < 0 ? "" : `${i ? `<button type="button" class="mchip" data-pphcover data-i="${i}">대표로</button>` : `<span class="small">대표 사진</span>`}<button type="button" class="mchip" data-pphcrop data-i="${i}">자르기</button><button type="button" class="mchip danger" data-pphdel data-i="${i}">빼기</button>`;
+  box.innerHTML = i < 0 ? "" : `${i ? `<button type="button" class="mchip" data-pphcover data-i="${i}">대표로</button>` : `<span class="small">대표 사진</span>`}<button type="button" class="mchip" data-pphcrop data-i="${i}">자르기</button><button type="button" class="mchip" data-pphrot data-i="${i}" aria-label="오른쪽으로 90도 돌리기">회전 ↻</button><button type="button" class="mchip danger" data-pphdel data-i="${i}">빼기</button>`;
 }
 // 바뀐 자리로 미끄러지듯 이동 (FLIP)
 function flip(el, before) {
@@ -2149,6 +2205,24 @@ function closePlayForm() {
   document.getElementById("pform").hidden = true; document.body.classList.remove("noscroll");
 }
 
+// 사진을 오른쪽으로 90도 돌린다: 돌린 그림을 새 사진으로 만들고, 이미 올린 사진이면 저장할 때 옛 파일을 지운다
+async function rotatePhoto(ph, btn) {
+  if (!ph || btn.disabled) return;
+  btn.disabled = true;
+  try {
+    const src = ph.url || ph.view || await photoURL(ph.path);
+    if (!src) throw new Error("사진을 불러오지 못했어요.");
+    const img = new Image(); img.src = src; await img.decode();
+    const k = Math.min(1, 1280 / Math.max(img.width, img.height)), w = Math.round(img.width * k), h = Math.round(img.height * k);
+    const c = document.createElement("canvas"); c.width = h; c.height = w;
+    const x = c.getContext("2d"); x.translate(h, 0); x.rotate(Math.PI / 2); x.drawImage(img, 0, 0, w, h);
+    const blob = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.9));
+    if (ph.path) { pform.removed.push(ph.path); delete ph.path; delete ph.view; }
+    if (ph.url) URL.revokeObjectURL(ph.url);
+    ph.file = blob; ph.url = URL.createObjectURL(blob); delete ph.crop;  // 자른 위치는 방향이 바뀌면 맞지 않음
+    renderCollageEditor();
+  } catch (err) { say(err.message); btn.disabled = false; }
+}
 // 사진은 긴 변 1280px JPEG로 줄여서 올린다
 function shrinkPhoto(file) {
   return new Promise((ok, fail) => {
@@ -2226,13 +2300,14 @@ async function deletePlay(id) {
     const p = PLAYS.find(x => x.id === id);
     await editPlays(d => { const i = d.findIndex(x => x.id === id); if (i >= 0) d.splice(i, 1); }, `플레이 기록 삭제: ${p?.game ?? id}`);
     for (const ph of p ? photosOf(p) : []) await deletePhotoFile(ph.path, p.game);
-    pstate.del = null; renderPlaysBody(); say("삭제했어요.");
+    pstate.del = null; pstate.swiped = null; renderPlaysBody(); say("삭제했어요.");
   } catch (err) { say(err.message); }
 }
 
 document.addEventListener("click", e => { const pn = e.target.closest("[data-pnew]"); if (pn) { if (drawerOpen) closeDrawer(); openPlayForm(null, pn.dataset.pnew || undefined); } });
+document.getElementById("plays").addEventListener("change", e => { if (e.target.matches("[data-psort]")) { pstate.sort = e.target.value; store.set("p-sort", pstate.sort); pstate.swiped = null; renderPlaysBody(); } });
 document.getElementById("plays").addEventListener("click", e => {
-  const ed = e.target.closest("[data-pedit]"); if (ed) return openPlayForm(ed.dataset.pedit);
+  const ed = e.target.closest("[data-pedit]"); if (ed) { setSwiped(null); return openPlayForm(ed.dataset.pedit); }
   const v = e.target.closest("[data-pview]"); if (v) { pstate.view = v.dataset.pview; store.set("p-view", pstate.view); return renderPlays(); }
   const mo = e.target.closest("[data-pmonth]");
   if (mo) { const [y, m] = pstate.month.split("-").map(Number); const d = new Date(y, m - 1 + Number(mo.dataset.pmonth), 1); pstate.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; pstate.day = null; return renderPlaysBody(); }
@@ -2266,6 +2341,7 @@ document.getElementById("pform").addEventListener("click", e => {
   const ly = e.target.closest("[data-playout]"); if (ly) { pform.layout = ly.dataset.playout; applyLayout(); return renderCollageEditor(); }
   const cv = e.target.closest("[data-pphcover]"); if (cv) { const before = rects(); const [ph] = pform.photos.splice(Number(cv.dataset.i), 1); pform.photos.unshift(ph); relayoutCells(before); document.querySelectorAll("#pf-collage .coverbadge").forEach(b => b.remove()); cellsOf()[0]?.insertAdjacentHTML("beforeend", `<span class="coverbadge">대표</span>`); return renderPhActs(); }
   const cr = e.target.closest("[data-pphcrop]"); if (cr) return openCrop(Number(cr.dataset.i));
+  const ro = e.target.closest("[data-pphrot]"); if (ro) return rotatePhoto(pform.photos[Number(ro.dataset.i)], ro);
   const mv = e.target.closest("[data-pphmove]");
   if (mv) { const i = Number(mv.dataset.i), j = i + Number(mv.dataset.pphmove); [pform.photos[i], pform.photos[j]] = [pform.photos[j], pform.photos[i]]; applyLayout(); return renderCollageEditor(); }
   const dp = e.target.closest("[data-pphdel]");
