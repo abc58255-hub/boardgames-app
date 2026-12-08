@@ -404,6 +404,12 @@ select {
   border-radius: var(--r-pill);
 }
 .fchip { font-size: .78rem; padding: 4px 10px; }
+/* 폰: 검색창은 한 줄 전체, 보기·정렬 버튼은 다음 줄 (한 줄에 다 넣으면 검색창이 사라지고 정렬이 잘림) */
+@media (max-width: 520px) {
+  .itools { flex-wrap: wrap; }
+  .itools #i-q { flex: 1 1 100%; }
+  .itools select { flex: 1 1 0; max-width: none; }
+}
 .fieldset {
   padding: 10px 12px;
   background: var(--card);
@@ -1576,6 +1582,7 @@ button.cell { padding: 0; border: 0; cursor: zoom-in; display: block; }
   .otable tr:not(.group) td { display: block; padding: 0; border: 0; text-align: left; white-space: normal; }
   .otable .m-game { grid-area: game; font-weight: 600; }
   .otable .m-amt { grid-area: amt; font-weight: 600; justify-self: end; }
+  .otable tr:not(.group) td.m-amt { white-space: nowrap; }
   .otable .m-date { grid-area: date; }
   .otable .m-type { grid-area: type; }
   .otable .m-del { grid-area: del; }
