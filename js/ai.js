@@ -515,7 +515,7 @@ function renderAiStudio() {
     <div class="studio-box">
       <span class="studio-lbl">3. ${who}의 답을 통째로 붙여 넣기</span>
       <textarea id="ai-paste-in" class="ai-paste" placeholder="웹 채팅에서 받은 답 전체를 붙여 넣어 주세요. 코드블록 기호나 앞뒤 인사말이 섞여 있어도 괜찮아요."></textarea>
-      <p class="small" style="margin:0">저장하면 ${who} 의견${t.owned ? "·보유 활용 평가" : ""}·두 AI 대조를 새로 쓰고, 답에 나온 가격을 반영해요. 나중에 [정보 업데이트]를 하면 맥미니 조사로 다시 바뀌어요 (보유 활용 평가는 그대로).</p>
+      <p class="small" style="margin:0">저장하면 ${who} 의견${t.owned ? "·보유 활용 평가" : ""}·두 AI 대조를 새로 쓰고, 답에 나온 가격을 반영해요. 맥미니 정보 업데이트(Claude만)를 해도 붙여 넣은 제미나이 의견은 남아요. 보유 활용 평가도 그대로예요.</p>
       <div class="studio-row" style="justify-content:flex-end">
         <button type="button" class="chip" data-aiclose>취소</button>
         <button type="button" class="chip primary" data-aisave>정리함에 저장</button>
@@ -523,9 +523,10 @@ function renderAiStudio() {
     </div>
     <div class="studio-box">
       <strong>맥미니에 맡기기</strong>
-      <p class="small" style="margin:0">맥미니는 Claude(웹 검색)와 제미나이로 조사해 카드 전체(펀딩·새 확장 포함)와 두 AI 의견·대조를 자동으로 고쳐 써요. 5~10분 걸리고 사용량을 더 많이 써요. 제미나이 주간 한도가 바닥나면 업데이트는 기다리니, 그동안은 위처럼 제미나이 웹 채팅을 쓰면 돼요.</p>
+      <p class="small" style="margin:0">맥미니가 웹 검색으로 카드 전체(가격·펀딩·새 확장 포함)를 고쳐 써요. 5~10분 걸려요.<br><b>정보 업데이트</b>는 Claude만 조사해요. 제미나이 의견은 지금 의견을 그대로 두니, 새로 받고 싶으면 위처럼 붙여 넣어 주세요.<br><b>자동 업데이트</b>는 제미나이까지 맥미니가 불러요. 사용량이 더 들고, 제미나이 한도가 바닥나면 기다려요.</p>
       <div class="studio-row">
-        <button type="button" class="chip" data-aiworker="update">🔄 정보 업데이트</button>
+        <button type="button" class="chip" data-aiworker="update">🔄 정보 업데이트 (Claude만)</button>
+        <button type="button" class="chip" data-aiworker="auto">⚡ 자동 업데이트 (Claude + 제미나이)</button>
         ${g.editions?.length ? `<button type="button" class="chip" data-aiworker="price">💰 가격만 확인 (제미나이만)</button>` : ""}
       </div>
     </div>
@@ -572,7 +573,7 @@ export function initAiEvents() {
     if (workerBtn) {
       const id = studio.gameId;
       closeAiStudio();
-      if (workerBtn.dataset.aiworker === "price") withToken(() => requestPrice(id)); else withToken(() => requestUpdate(id));
+      if (workerBtn.dataset.aiworker === "price") withToken(() => requestPrice(id)); else withToken(() => requestUpdate(id, workerBtn.dataset.aiworker === "auto"));
       return;
     }
 

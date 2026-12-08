@@ -474,11 +474,12 @@ export function requestAdd(name, owned, auto = false) {
   );
 }
 
-export function requestUpdate(id, lens) {
+// auto: 제미나이 조사까지 맥미니가 자동으로. 아니면 Claude만 (기존 제미나이 의견은 그대로)
+export function requestUpdate(id, auto = false) {
   return sendRequest(
-    newReq({ type: "update", game_id: id }),
+    newReq({ type: "update", game_id: id, ...(auto ? {} : { gemini: false }) }),
     x => x.type === "update" && x.game_id === id,
-    "정보 업데이트를 요청했어요. 끝나면 알려드릴게요 (약 5~10분)."
+    `${auto ? "자동 업데이트(Claude + 제미나이)" : "정보 업데이트(Claude만)"}를 요청했어요. 끝나면 알려드릴게요 (약 5~10분).`
   );
 }
 

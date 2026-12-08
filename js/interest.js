@@ -671,7 +671,7 @@ export function detailHtml(g) {
     <div class="d-acts">
       <button type="button" class="chip primary" data-pnew="${esc(g.name_ko)}">+ 플레이 기록</button>
       <button type="button" class="chip ai-btn" data-aistudio="${esc(g.id)}">✨ AI 평가</button>
-      <button type="button" class="chip refresh" data-refresh="${esc(g.id)}">정보 업데이트</button>
+      <button type="button" class="chip refresh" data-refresh="${esc(g.id)}" title="Claude만 조사 · 제미나이까지 자동은 ✨ AI 평가 안에서">정보 업데이트</button>
       ${!OWNED.includes(g.decision) && (g.editions || []).length ? `<button type="button" class="chip" data-price="${esc(g.id)}">가격만 확인</button>` : ""}
       <button type="button" class="chip" data-cmp="${esc(g.id)}" aria-pressed="${cmpIds().includes(g.id)}">${cmpIds().includes(g.id) ? "비교에서 빼기" : "비교에 담기"}</button>
     </div>
