@@ -436,7 +436,8 @@ export function renderInterestBody() {
   const raw = istate.q.trim();
   const exact = q && APP.games.some(g => nz(g.name_ko) === q || nz(g.name_en) === q);
   const addRow = raw && !exact
-    ? `<button type="button" class="addrow" data-addgame="${esc(raw)}"><span class="addplus" aria-hidden="true">+</span><span class="cmain"><span class="cname"><q>${esc(raw)}</q> ${APP.iscope === "owned" ? "보유 게임으로 추가" : "조사해서 추가"}</span><span class="small">맥미니에서 Claude가 조사 · 5~10분</span></span></button>`
+    ? `<div class="addrows"><button type="button" class="addrow" data-addgame="${esc(raw)}"><span class="addplus" aria-hidden="true">+</span><span class="cmain"><span class="cname"><q>${esc(raw)}</q> ${APP.iscope === "owned" ? "보유 게임으로 추가" : "조사해서 추가"}</span><span class="small">Claude만 조사 · 5~10분 · 제미나이는 붙여 넣기로</span></span></button>
+      <button type="button" class="addrow addauto" data-addgame="${esc(raw)}" data-addauto="1"><span class="addplus" aria-hidden="true">⚡</span><span class="cmain"><span class="cname">자동 추가 (Claude + 제미나이)</span><span class="small">제미나이 의견까지 자동 · 사용량이 더 들어요</span></span></button></div>`
     : "";
 
   const bodyEl = document.getElementById("i-body");
@@ -1046,7 +1047,7 @@ export function initInterestEvents() {
       const name = a.dataset.addgame.trim().slice(0, 60);
       if (name) {
         istate.q = "";
-        withToken(() => requestAdd(name, APP.iscope === "owned"));
+        withToken(() => requestAdd(name, APP.iscope === "owned", a.dataset.addauto === "1"));
       }
       return;
     }

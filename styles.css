@@ -655,6 +655,9 @@ button.ccard:hover .cimgwrap { box-shadow: var(--shadow-sm); transform: translat
   font-size: 1.4rem;
   font-weight: 600;
 }
+.addrows { display: grid; gap: 6px; }
+.addrow.addauto { border-style: solid; border-color: var(--line); padding-block: 8px; }
+.addrow.addauto .cname { font-size: .9rem; }
 .addrow .cname q { quotes: "‘" "’"; }
 div.crow.addp { display: flex; gap: 12px; align-items: center; padding: 9px 13px; }
 .addp .cmain { flex: 1; min-width: 0; }

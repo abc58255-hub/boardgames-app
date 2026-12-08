@@ -465,9 +465,10 @@ document.addEventListener("visibilitychange", () => {
 
 const newReq = o => ({ id: Date.now().toString(36), status: "대기", requested_at: new Date().toISOString(), ...o });
 
-export function requestAdd(name, owned) {
+// auto: 제미나이 조사까지 맥미니가 자동으로. 아니면 Claude만 (제미나이 의견은 AI 평가 도우미로 붙여 넣기)
+export function requestAdd(name, owned, auto = false) {
   return sendRequest(
-    newReq({ type: "add", name, owned }),
+    newReq({ type: "add", name, owned, ...(auto ? {} : { gemini: false }) }),
     x => x.type === "add" && nz(x.name) === nz(name),
     `'${name}' 추가를 요청했어요. 맥미니가 조사해 5~10분 안에 카드가 생겨요.`
   );
