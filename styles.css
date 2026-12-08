@@ -1025,7 +1025,7 @@ ul.reasons .mk { font-family: var(--f-data); font-weight: 600; width: 1em; flex:
 .ai-paste {
   width: 100%;
   min-height: 130px;
-  font-family: var(--f-data);
+  font-family: inherit;
   font-size: .8rem;
   padding: 10px;
   border: 1px solid var(--line);
