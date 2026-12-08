@@ -467,7 +467,7 @@ const newReq = o => ({ id: Date.now().toString(36), status: "대기", requested_
 
 export function requestAdd(name, owned) {
   return sendRequest(
-    newReq({ type: "add", name, owned, lens: owned ? "own" : "buy", compact: true }),
+    newReq({ type: "add", name, owned }),
     x => x.type === "add" && nz(x.name) === nz(name),
     `'${name}' 추가를 요청했어요. 맥미니가 조사해 5~10분 안에 카드가 생겨요.`
   );
@@ -475,7 +475,7 @@ export function requestAdd(name, owned) {
 
 export function requestUpdate(id, lens) {
   return sendRequest(
-    newReq({ type: "update", game_id: id, ...(lens ? { lens } : {}), compact: true }),
+    newReq({ type: "update", game_id: id }),
     x => x.type === "update" && x.game_id === id,
     "정보 업데이트를 요청했어요. 끝나면 알려드릴게요 (약 5~10분)."
   );

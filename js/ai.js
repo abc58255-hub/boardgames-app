@@ -176,7 +176,7 @@ function tasteRealityHtml(g) {
   const costPerPlay = ps.length && paid ? Math.round(paid / ps.length) : null;
   const costPerHour = totalMin >= 30 && paid ? Math.round(paid / (totalMin / 60)) : null;
   const lastDate = ps.at(-1)?.date;
-  const aiBuyLevel = g.analysis?.rec?.level || g.analysis_gemini?.rec?.level || g.suggestion;
+  const aiBuyLevel = g.analysis?.rec?.level || g.analysis_gemini?.rec?.level;
   const quotes = [...ps].reverse().map(p => p.oneline).filter(Boolean).slice(0, 3);
 
   let verdictNote = "";
@@ -192,7 +192,7 @@ function tasteRealityHtml(g) {
   return `<div class="taste-reality">
     <div class="tr-head">
       <strong>📊 내 실제 체감 & 가성비</strong>
-      ${aiBuyLevel ? `<span class="small">구매 전 AI 예상: ${recBadge(aiBuyLevel)}</span>` : ""}
+      ${aiBuyLevel ? `<span class="small">AI 게임 전체 의견: ${recBadge(aiBuyLevel)}</span>` : ""}
     </div>
     <div class="stiles">
       <div class="stile"><span class="k">내 평균 별점</span><b>${avgRating != null ? `★ ${avgRating} / 5` : "미평가"}</b></div>
@@ -252,12 +252,12 @@ export function evaluationSectionHtml(g) {
       </div>`;
     } else if (c || m) {
       const who = c ? "Claude" : "Gemini";
-      body = `<div class="ai-head" style="margin-bottom:8px"><h4>${who}의 구매 판단</h4><span class="small">다른 AI 교차검증은 [✨ AI 평가 입력]으로 토큰 없이 추가할 수 있어요</span></div>${singleBuyHtml(c || m, g)}`;
+      body = `<div class="ai-head" style="margin-bottom:8px"><h4>${who}의 구매 판단</h4><span class="small">다른 AI 의견은 [✨ AI 평가 입력]에서 웹 채팅 답을 붙여 넣어 추가할 수 있어요</span></div>${singleBuyHtml(c || m, g)}`;
     } else if (g.reasons?.length) {
       body = legacyReasonsHtml(g) + shelfOverlapHtml(g);
     } else {
       body = `<div class="empty-eval">
-        <p>아직 구매 고민 평가가 없어요. 프롬프트를 복사해 Claude·Gemini 웹에 붙여넣으면 API 토큰 소모 없이 30초 만에 채울 수 있어요.</p>
+        <p>아직 구매 고민 평가가 없어요. [정보 업데이트]로 맥미니에 맡기거나, 프롬프트를 복사해 Claude·Gemini 웹 채팅에 붙여 넣고 답을 다시 붙여 넣으면 채워져요.</p>
         <button type="button" class="chip primary fchip" data-aistudio="${esc(g.id)}" data-studiolens="buy">✨ 구매 고민 프롬프트 복사하기</button>
       </div>${shelfOverlapHtml(g)}`;
     }
@@ -267,6 +267,9 @@ export function evaluationSectionHtml(g) {
   // Owned / Taste & Table Lens
   const oc = g.own_analysis, om = g.own_analysis_gemini;
   let ownBody = tasteRealityHtml(g);
+  // 맥미니 업데이트가 쓰는 analysis.rec = 확장까지 포함한 게임 전체 의견 → 보유 관점에서 항상 보인다
+  const whole = [[g.analysis?.rec, "Claude"], [g.analysis_gemini?.rec, "Gemini"]].filter(([r]) => r?.level);
+  if (whole.length) ownBody += `<div class="ai-head" style="margin:4px 0 6px"><h4>AI 게임 전체 의견 (확장 포함)</h4></div>${whole.map(([r, who]) => `<div class="reclab">${who}</div>${recBoxHtml(r)}`).join("")}`;
 
   if (oc && om) {
     ownBody += `<div class="ai" data-v="${v}">
@@ -280,11 +283,11 @@ export function evaluationSectionHtml(g) {
     ownBody += `<div class="ai-head" style="margin-bottom:8px"><h4>${who}의 보유 · 취향 가이드</h4></div>${singleOwnHtml(oc || om)}`;
   } else {
     ownBody += `<div class="empty-eval">
-      <p><strong>보유 게임 전용 평가</strong>(소장 가치 · 꺼내기 좋은 상황 · 오랜만에 할 때 룰 포인트 · 확장 투입 가이드)가 아직 없어요. 내 플레이 기록을 반영한 초경량 프롬프트로 바로 만들어 보세요!</p>
-      <button type="button" class="chip primary fchip" data-aistudio="${esc(g.id)}" data-studiolens="own">✨ 내 취향·활용 평가 만들기 (토큰 절약)</button>
+      <p><strong>보유 게임 활용 평가</strong>(소장 등급 · 꺼내기 좋은 상황 · 오랜만에 할 때 룰 포인트 · 확장 넣는 시점)는 아직 없어요. 내 플레이 기록을 넣은 프롬프트를 웹 채팅에 붙여 넣어 만들 수 있어요.</p>
+      <button type="button" class="chip primary fchip" data-aistudio="${esc(g.id)}" data-studiolens="own">✨ 보유 활용 평가 만들기</button>
     </div>`;
     if (g.analysis || g.analysis_gemini) {
-      ownBody += `<details class="foldsec" style="margin-top:8px"><summary>구매 당시에 받았던 AI 분석 참고하기</summary>${singleBuyHtml(g.analysis || g.analysis_gemini, g)}</details>`;
+      ownBody += `<details class="foldsec" style="margin-top:8px"><summary>AI 분석 자세히 (장단점 · 항목별 점수)</summary>${singleBuyHtml(g.analysis || g.analysis_gemini, g)}</details>`;
     }
   }
   return `<section>${header}${ownBody}</section>`;
@@ -325,13 +328,14 @@ function buildTasteContext(excludeId) {
     .map(g => g.name_ko);
 
   return [
-    "내 기본 선호: 솔로(1인) 완성도 중시, 중간~고난도(웨이트 2.5~4.2) 전략/테마 선호, 한국어 정발판 기준.",
+    // shortcut: profile.json 내용을 옮겨 적음, profile.json이 바뀌면 여기도 고친다
+    "내 취향: 솔로(1인) 위주, 중간~고난도 유로(BGG 웨이트 약 2.8 이상), 한국어 정발판 필수. 수집가라 컴포넌트 품질·디럭스판·킥스타터 한정판·확장 구성에 관심이 많고, 비탈 라세르다 게임은 플레이와 관계없이 모은다.",
     loved.length ? `내 고평점 플레이작: ${loved.join(", ")}` : "",
     ownedNames.length ? `현재 보유 게임: ${ownedNames.join(", ")}` : ""
   ].filter(Boolean).join("\n");
 }
 
-export function buildAiPrompt(g, lens = studioState.lens, style = studioState.style) {
+export function buildAiPrompt(g, lens = studioState.lens, style = studioState.style, provider = studioState.provider) {
   const b = g.basic || {};
   const ed = (g.editions || []).map(e => `${e.name}(${e.price_krw ? won(e.price_krw) : "가격미정"}${e.availability ? ", " + e.availability : ""})`).join(", ") || "정발 정보 없음";
   const exps = (g.expansions || []).map(x => `${x.name}[${x.decision || "미분류"}${x.price_krw ? ", " + won(x.price_krw) : ""}]`).join(", ") || "없음";
@@ -351,37 +355,53 @@ export function buildAiPrompt(g, lens = studioState.lens, style = studioState.st
   ].join("\n");
 
   const taste = buildTasteContext(g.id);
+  // 확장 렌즈의 대상: 고민 중(보류)·구매예정 확장, 없으면 아직 안 산 확장 전부
+  const tx = (g.expansions || []).filter(x => x.decision === "보류" || x.decision === "구매예정");
+  const targets = (tx.length ? tx : (g.expansions || []).filter(x => !["보유", "구매완료"].includes(x.decision))).map(x => x.name);
+  const gameKey = `"game": "${g.name_ko}",`;
+  // 맥미니 제미나이 조사와 같은 5개 축 → 화면의 '항목별 점수 대조'에서 서로 맞춰 볼 수 있다
+  // 다른 AI 의견이 이미 있으면 그 축을 그대로 써서 '항목별 점수 대조'가 맞물리게 한다
+  const other = lens === "own" ? (provider === "gemini" ? g.own_analysis : g.own_analysis_gemini) : (provider === "gemini" ? g.analysis : g.analysis_gemini);
+  const fitOf = (axes, def) => { const ax = (other?.fit || []).map(f => f.axis).filter(Boolean); return (ax.length >= 3 ? ax : axes).map(x => `{ "axis": "${x}", "score": 3, "note": "1~5점 이유" }`).join(", ") || def; };
+  const BUY_FIT = fitOf(["솔로", "난이도", "플레이 시간", "게임 평가", "구하기 쉬움"]);
+  const OWN_FIT = fitOf(["취향 적중", "세팅·룰 편의", "솔로 손맛", "리플레이성", "확장 체감"]);
+  const REC_LV = "강력 추천|추천|조건부 추천|보류|비추천 중 택1", KEEP_LV = "평생 소장|주력 로테이션|가끔 별미|보류·관망|방출 고려 중 택1";
+  const owned = OWNED.includes(g.decision);
 
   // Mode 3: Ultra-low-token 2nd-AI Delta verification prompt
   if (style === "delta") {
-    const baseObj = lens === "own" ? (g.own_analysis || g.analysis) : (g.analysis || g.analysis_gemini);
+    const gm = provider === "gemini";
+    const baseObj = lens === "own" ? (gm ? g.own_analysis : g.own_analysis_gemini) : (gm ? g.analysis : g.analysis_gemini);
     const baseCompact = baseObj ? JSON.stringify({
-      rec: baseObj.keep || baseObj.exp_rec || baseObj.rec,
+      rec: lens === "own" ? (baseObj.keep || baseObj.rec) : lens === "exp" ? (baseObj.exp_rec || baseObj.rec) : baseObj.rec,
       summary: baseObj.summary,
       fit: (baseObj.fit || []).map(f => `${f.axis}:${f.score}`),
       pros: (baseObj.pros || []).map(p => normReasonItem(p)?.title),
       cons: (baseObj.cons || []).map(p => normReasonItem(p)?.title)
     }) : "(아직 1차 평가 없음)";
-    return `[역할] 보드게임 교차검증 리뷰어 (토큰 절약 Delta 모드)
-아래 게임 정보와 1차 AI 평가를 보고, 처음부터 길게 다시 쓰지 말고 내 취향 기준으로 **독립 점수 + 의견이 다른 쟁점**만 압축 JSON 코드블록 하나로 답해줘. 설명 문장 금지, 오직 JSON만 출력.
+    const what = lens === "own" ? "이미 보유한 게임으로서의 소장·활용 평가" : lens === "exp" ? `확장 구매 판단 (대상: ${targets.join(", ") || "아직 안 산 확장"})` : owned ? "확장까지 포함한 게임 전체 평가" : "지금 살지 말지 구매 판단";
+    const recKeys = lens === "own" ? `"keep": { "level": "${KEEP_LV}", "why": "한 줄 결론", "when": "조건 한 줄" },`
+      : lens === "exp" ? `"exp_rec": { "level": "${REC_LV}", "target": "${targets.join(", ")}", "why": "확장 구매 결론", "when": "사야 할 조건" },\n  "rec": { "level": "${REC_LV}", "why": "확장까지 포함한 게임 전체 평가", "when": null },`
+      : `"rec": { "level": "${REC_LV}", "why": "한 줄 결론", "when": "조건 한 줄" },`;
+    return `[역할] 보드게임 교차검증 리뷰어
+평가 주제: ${what}
+아래 게임 정보와 다른 AI의 1차 평가를 보고, 처음부터 길게 다시 쓰지 말고 내 취향 기준으로 **너의 독립 점수 + 1차 평가와 의견이 다른 점**만 JSON 코드블록 하나로 답해줘. JSON 밖에는 아무 말도 쓰지 마.
+필요하면 웹에서 최신 가격·재고를 확인해도 좋아. 확인 못 한 건 추측하지 말고 "확인 못함"이라고 써.
 
 ${gameBrief}
 ${taste}
 1차 평가 요약: ${baseCompact}
 
-출력 JSON 스키마 (각 문자열은 45자 이내로 핵심만!):
+출력 JSON (각 문자열은 45자 이내):
 \`\`\`json
 {
-  "${lens === "own" ? "keep" : "rec"}": { "level": "${lens === "own" ? "평생 소장|주력 로테이션|가끔 별미|보류·관망|방출 고려" : "강력 추천|추천|조건부 추천|보류|비추천"}", "why": "한 줄 결론", "when": "조건 한 줄" },
-  "summary": "1차 평가와 비교한 내 관점 핵심 요약 (70자 이내)",
-  "fit": [
-    ${lens === "own"
-      ? `{ "axis": "취향 적중", "score": 4, "note": "짧은 이유" }, { "axis": "세팅·룰 편의", "score": 3, "note": "" }, { "axis": "솔로 손맛", "score": 5, "note": "" }, { "axis": "리플레이성", "score": 4, "note": "" }, { "axis": "확장 체감", "score": 4, "note": "" }`
-      : `{ "axis": "솔로 완성도", "score": 4, "note": "짧은 이유" }, { "axis": "전략·깊이", "score": 4, "note": "" }, { "axis": "가성비·구성", "score": 3, "note": "" }, { "axis": "리플레이성", "score": 4, "note": "" }, { "axis": "대체 불가성", "score": 4, "note": "" }`}
-  ],
-  "pros": ["핵심장점1: 이유", "핵심장점2: 이유"],
-  "cons": ["핵심단점1: 이유", "핵심단점2: 이유"],
-  "disputes": [{ "topic": "1차 평가와 다른 점", "gemini": "내 의견", "note": "판단 기준" }]
+  ${gameKey}
+  ${recKeys}
+  "summary": "1차 평가와 비교한 너의 핵심 판단 (70자 이내)",
+  "fit": [ ${lens === "own" ? OWN_FIT : BUY_FIT} ],
+  "pros": ["장점 제목: 이유", "장점 제목: 이유"],
+  "cons": ["단점 제목: 이유", "단점 제목: 이유"],
+  "disputes": [{ "topic": "1차 평가와 다른 점", "first": "1차 평가의 의견", "mine": "너의 의견", "note": "왜 다르게 보는지" }]
 }
 \`\`\``;
   }
@@ -392,8 +412,8 @@ ${taste}
       ? `내 실제 플레이: ${ps.length}회, 평균 별점 ${avg ? "★" + avg + "/5" : "미입력"}${quotes.length ? `, 내 한줄평: "${quotes.join(" / ")}"` : ""}`
       : "내 실제 플레이: 아직 0회 (보유 중, 첫 플레이 전)";
     const lenRule = style === "compact"
-      ? "토큰 절약을 위해 모든 문자열은 간결한 단문(summary 80자, note 35자, 장단점 각 3개 이내)으로 작성하고 JSON 외 다른 말은 절대 쓰지 마."
-      : "내 취향과 실제 테이블 활용에 실질적인 도움이 되게 구체적으로 작성하고 JSON 코드블록 하나만 출력해.";
+      ? "짧게 답해줘: summary 80자, note 35자, 장단점 각 3개 이내. JSON 코드블록 하나만 쓰고 그 밖에는 아무 말도 쓰지 마."
+      : "내 취향과 실제 테이블 활용에 도움이 되게 구체적으로 쓰고, JSON 코드블록 하나만 출력해.";
     return `[역할] 이미 보유 중인 보드게임의 '내 취향 궁합 & 테이블 활용·소장 가치' 분석가
 구매 여부가 아니라 **이미 내 책장에 있는 게임**으로서 내 취향 적합도, 꺼내기 좋은 상황, 오랜만에 할 때 룰/세팅 포인트, 확장 투입 타이밍, 소장 vs 방출 등급을 평가해줘.
 ${lenRule}
@@ -405,15 +425,10 @@ ${taste}
 출력 JSON 스키마:
 \`\`\`json
 {
-  "keep": { "level": "평생 소장|주력 로테이션|가끔 별미|보류·관망|방출 고려 중 택1", "why": "소장 판단 핵심 이유", "when": "방출하거나 더 자주 꺼낼 조건" },
+  ${gameKey}
+  "keep": { "level": "${KEEP_LV}", "why": "소장 판단 핵심 이유", "when": "방출하거나 더 자주 꺼낼 조건" },
   "summary": "내 취향과의 궁합 총평",
-  "fit": [
-    { "axis": "취향 적중", "score": 4, "note": "이유" },
-    { "axis": "세팅·룰 편의", "score": 3, "note": "이유" },
-    { "axis": "솔로 손맛", "score": 4, "note": "이유" },
-    { "axis": "리플레이성", "score": 4, "note": "이유" },
-    { "axis": "확장 체감", "score": 3, "note": "이유" }
-  ],
+  "fit": [ ${OWN_FIT} ],
   "best_with": "추천 인원·상황 (예: 평일 밤 1인 솔플, 전략 좋아하는 2~3인 등)",
   "rule_tip": "오랜만에 꺼낼 때 헷갈리기 쉬운 핵심 에러플·세팅 포인트",
   "exp_tip": "보유/출시 확장을 첫 판부터 넣을지, 숙련 후 넣을지 가이드",
@@ -426,11 +441,16 @@ ${taste}
   // Buy / Expansion Shopping Lens Prompt
   const isExp = lens === "exp";
   const lenRule = style === "compact"
-    ? "토큰 절약을 위해 JSON 외 인사말을 일절 쓰지 말고, summary 80자 이내, 각 note 35자 이내, pros/cons 각 3개(" + '"제목: 핵심설명"' + " 형식)로 압축해 출력해."
-    : "내 보유 게임과의 중복 여부, 가격·정발 타이밍을 꼼꼼히 짚어 JSON 코드블록 하나만 출력해.";
+    ? "짧게 답해줘: summary 80자, note 35자, pros/cons 각 3개 이내(\"제목: 핵심 설명\" 형식). JSON 코드블록 하나만 쓰고 그 밖에는 아무 말도 쓰지 마."
+    : "내 보유 게임과 겹치는지, 가격·정발 시기를 꼼꼼히 짚고 JSON 코드블록 하나만 출력해.";
+  const ask = isExp
+    ? `나는 이 게임 본판${owned ? "을 이미 가지고 있어" : "을 고민 중이야"}. **확장 「${targets.join("」, 「") || "아직 안 산 확장"}」을 지금 살 가치가 있는지** 평가해줘. rec에는 확장까지 포함한 게임 전체 평가를, exp_rec에는 확장 구매 의견을 써.`
+    : owned ? "나는 이 게임을 이미 가지고 있어. **확장까지 포함한 게임 전체를 내 취향 기준으로** 평가해줘."
+    : "내 취향과 보유 게임을 고려해 **지금 돈을 주고 살 가치가 있는지** 평가해줘.";
 
-  return `[역할] 보드게임 ${isExp ? "확장팩 추가 구매" : "신규 구매"} 의사결정 어드바이저
-내 취향과 현재 보유 게임 목록을 고려해 **지금 돈을 주고 살 가치가 있는지(구매 판단)** 평가해줘.
+  return `[역할] 보드게임 ${isExp ? "확장 구매" : owned ? "보유 게임 평가" : "구매"} 어드바이저
+${ask}
+필요하면 웹에서 최신 가격·재고·평판을 확인해도 좋아. 확인 못 한 건 추측하지 말고 "확인 못함"이라고 써.
 ${lenRule}
 
 ${gameBrief}
@@ -439,16 +459,11 @@ ${taste}
 출력 JSON 스키마:
 \`\`\`json
 {
-  ${isExp ? `"exp_rec": { "level": "강력 추천|추천|조건부 추천|보류|비추천 중 택1", "target": "평가 대상 확장명", "why": "확장 구매 결론", "when": "사야 할 조건" },` : ""}
-  "rec": { "level": "강력 추천|추천|조건부 추천|보류|비추천 중 택1", "why": "한 줄 구매 결론", "when": "구매 추천 조건 (가격·인원·판본 등)" },
-  "summary": "구매 관점 핵심 요약",
-  "fit": [
-    { "axis": "솔로 완성도", "score": 4, "note": "이유" },
-    { "axis": "전략·깊이", "score": 4, "note": "이유" },
-    { "axis": "가성비·구성", "score": 3, "note": "이유" },
-    { "axis": "리플레이성", "score": 4, "note": "이유" },
-    { "axis": "대체 불가성", "score": 4, "note": "내 보유작 대비 차별점" }
-  ],
+  ${gameKey}
+  ${isExp ? `"exp_rec": { "level": "${REC_LV}", "target": "${targets.join(", ")}", "why": "확장 구매 결론", "when": "사야 할 조건" },` : ""}
+  "rec": { "level": "${REC_LV}", "why": "${isExp || owned ? "확장까지 포함한 게임 전체 평가 한 줄" : "한 줄 구매 결론"}", "when": "${isExp || owned ? "더 좋아지는 조건 (없으면 null)" : "추천으로 바뀌는 조건 (가격·인원·판본 등, 없으면 null)"}" },
+  "summary": "${isExp ? "확장 구매" : owned ? "게임 전체 평가" : "구매 관점"} 핵심 요약",
+  "fit": [ ${BUY_FIT} ],
   "pros": ["살 이유1: 핵심 설명", "살 이유2: 핵심 설명", "살 이유3: 핵심 설명"],
   "cons": ["망설일 점1: 핵심 설명", "망설일 점2: 핵심 설명"],
   "similar": ["내 보유작 또는 유사작과의 포지션 비교 한 줄"],
@@ -509,15 +524,15 @@ function renderAiStudio() {
   const g = APP.games.find(x => x.id === studioState.gameId);
   const box = document.getElementById("ai-studio-body");
   if (!g || !box) return;
-  const promptText = buildAiPrompt(g, studioState.lens, studioState.style);
+  const promptText = buildAiPrompt(g, studioState.lens, studioState.style, studioState.provider);
 
   box.innerHTML = `<div class="ai-studio">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
       <h2>✨ AI 평가 도우미 · ${esc(g.name_ko)}</h2>
     </div>
     <div class="mseg" role="group" aria-label="방식 선택" style="justify-self:start">
-      <button type="button" data-aitab="paste" aria-pressed="${studioState.tab === "paste"}">📋 복붙으로 채우기 (API 토큰 0)</button>
-      <button type="button" data-aitab="guide" aria-pressed="${studioState.tab === "guide"}">⚡ 맥미니 · 토큰 절약 설정</button>
+      <button type="button" data-aitab="paste" aria-pressed="${studioState.tab === "paste"}">📋 웹 채팅 답 붙여 넣기</button>
+      <button type="button" data-aitab="guide" aria-pressed="${studioState.tab === "guide"}">⚡ 맥미니 요청 · 사용량 안내</button>
     </div>
 
     ${studioState.tab === "paste" ? `
@@ -533,14 +548,14 @@ function renderAiStudio() {
         <div class="studio-row">
           <span class="studio-lbl">2. 프롬프트</span>
           <div class="mseg">
-            <button type="button" data-aistyle="compact" aria-pressed="${studioState.style === "compact"}">⚡ 초경량 (토큰 75%↓)</button>
-            <button type="button" data-aistyle="delta" aria-pressed="${studioState.style === "delta"}">⚖️ 2차 교차검증 (Delta)</button>
-            <button type="button" data-aistyle="full" aria-pressed="${studioState.style === "full"}">🔍 상세</button>
+            <button type="button" data-aistyle="compact" aria-pressed="${studioState.style === "compact"}">⚡ 짧게</button>
+            <button type="button" data-aistyle="delta" aria-pressed="${studioState.style === "delta"}">⚖️ 다른 AI 의견과 대조</button>
+            <button type="button" data-aistyle="full" aria-pressed="${studioState.style === "full"}">🔍 자세히</button>
           </div>
         </div>
         <div class="studio-row">
           <button type="button" class="chip primary" data-aicopy>📋 맞춤 프롬프트 복사하기</button>
-          <span class="small">내 보유작·선호도·이 게임 가격만 딱 압축(${promptText.length.toLocaleString()}자)했어요.</span>
+          <span class="small">이 게임 정보·내 취향·보유 게임만 담았어요 (${promptText.length.toLocaleString()}자).${studioState.style === "delta" ? ` 대조할 1차 의견: ${studioState.provider === "gemini" ? "Claude" : "Gemini"} 의견` : ""}</span>
         </div>
         <details>
           <summary class="small">생성된 프롬프트 미리보기</summary>
@@ -550,13 +565,14 @@ function renderAiStudio() {
 
       <div class="studio-box">
         <div class="studio-row">
-          <span class="studio-lbl">3. 저장 위치</span>
+          <span class="studio-lbl">3. 누구의 답인가요?</span>
           <div class="mseg">
-            <button type="button" data-aiprov="claude" aria-pressed="${studioState.provider === "claude"}">Claude 의견으로 저장</button>
-            <button type="button" data-aiprov="gemini" aria-pressed="${studioState.provider === "gemini"}">Gemini 의견으로 저장</button>
+            <button type="button" data-aiprov="claude" aria-pressed="${studioState.provider === "claude"}">Claude 답</button>
+            <button type="button" data-aiprov="gemini" aria-pressed="${studioState.provider === "gemini"}">Gemini 답</button>
           </div>
         </div>
-        <textarea id="ai-paste-in" class="ai-paste" placeholder="Claude 웹 또는 Gemini 웹에 프롬프트를 붙여넣고 받은 JSON 응답을 통째로 여기에 붙여넣어 주세요. (코드블록 기호가 섞여 있어도 자동으로 인식해요)"></textarea>
+        <p class="small" style="margin:0">${studioState.lens === "own" ? "보유 활용 평가로 저장돼요 (맥미니 업데이트는 이 칸을 건드리지 않아요)." : `${studioState.provider === "gemini" ? "Gemini" : "Claude"} ${studioState.lens === "exp" ? "확장 구매" : "구매·전체"} 의견 칸을 바꿔요. 나중에 [정보 업데이트]를 하면 맥미니 조사 결과로 다시 바뀌어요.`}</p>
+        <textarea id="ai-paste-in" class="ai-paste" placeholder="웹 채팅에서 받은 답을 통째로 붙여 넣어 주세요. 코드블록 기호가 섞여 있어도 괜찮아요."></textarea>
         <div class="studio-row" style="justify-content:flex-end">
           <button type="button" class="chip" data-aiclose>취소</button>
           <button type="button" class="chip primary" data-aisave>정리함에 바로 저장</button>
@@ -564,20 +580,20 @@ function renderAiStudio() {
       </div>
     ` : `
       <div class="studio-box">
-        <strong>맥미니 자동 요청 보내기</strong>
-        <p class="small" style="margin:0">맥미니 워커가 켜져 있다면 아래 버튼으로 백그라운드 조사를 요청할 수 있어요.</p>
+        <strong>맥미니에 조사 맡기기</strong>
+        <p class="small" style="margin:0">맥미니가 Claude(웹 검색)와 제미나이로 조사해 카드 전체와 두 AI 의견·대조를 고쳐 써요. 5~10분 걸려요.</p>
         <div class="studio-row">
-          <button type="button" class="chip" data-aiworker="update">🔄 전체 정보 업데이트 요청</button>
-          ${g.editions?.length ? `<button type="button" class="chip" data-aiworker="price">💰 가격만 확인 (Gemini 저토큰)</button>` : ""}
+          <button type="button" class="chip" data-aiworker="update">🔄 정보 업데이트</button>
+          ${g.editions?.length ? `<button type="button" class="chip" data-aiworker="price">💰 가격만 확인 (제미나이만)</button>` : ""}
         </div>
       </div>
       <div class="studio-box">
-        <strong>💡 토큰을 80% 이상 아끼는 운영 팁</strong>
+        <strong>💡 사용량 아끼는 법</strong>
         <ol class="guide-list">
-          <li><b>평소엔 '복붙 탭' 활용 (추가 비용 0원)</b>: Claude Pro / Gemini 웹 채팅에 [⚡ 초경량 프롬프트]를 붙여넣으면 API 토큰을 전혀 쓰지 않고도 내 보유작 중복 체크까지 반영된 깔끔한 카드가 만들어져요.</li>
-          <li><b>두 번째 AI는 'Delta 교차검증'으로</b>: 두 AI에게 똑같은 장문 조사를 시키지 말고, 1차는 Claude로 만든 뒤 2차 Gemini에는 [⚖️ 2차 교차검증] 프롬프트를 쓰면 다른 의견만 짧게 답해 토큰이 1/5로 줄어요.</li>
-          <li><b>3번째 대조(compare) 호출 생략 가능</b>: 이제 앱 화면이 Claude와 Gemini의 점수 차이(2점 이상 갈림)와 장단점을 브라우저에서 자동으로 비교해 주므로, 맥미니 스크립트에서 3번째 대조용 LLM 호출을 꺼도 비교 탭이 그대로 작동해요.</li>
-          <li><b>맥미니 스크립트 최적화 포인트</b>: 워커에 <code>games.json</code> 전체를 넣지 말고 대상 게임 1개 객체 + 보유 게임 이름 배열만 전달하고, 요청에 추가된 <code>"compact": true</code>와 <code>"lens": "buy"|"own"</code> 필드를 읽도록 분기하면 API 토큰이 70% 이상 절약됩니다.</li>
+          <li><b>의견만 필요하면 웹 채팅 붙여 넣기</b>: 맥미니 업데이트는 Claude가 웹 검색을 수십 번 하며 카드 전체를 고쳐 써서 사용량이 커요. 의견만 새로 받고 싶으면 [웹 채팅 답 붙여 넣기]가 훨씬 적게 써요. Claude 웹 채팅도 같은 Claude 구독 사용량에서 빠지니 공짜는 아니에요.</li>
+          <li><b>제미나이 한도가 바닥났을 때</b>: 맥미니는 안티그래비티의 제미나이를 써요. 그 주간 한도가 바닥나면 업데이트가 기다리는데, 그동안 제미나이 웹 채팅에 [다른 AI 의견과 대조] 프롬프트를 넣고 'Gemini 답'으로 저장하면 돼요.</li>
+          <li><b>두 번째 AI는 '대조'로</b>: 한 AI 의견이 이미 있으면 다른 AI에게는 [다른 AI 의견과 대조]를 쓰세요. 처음부터 다시 쓰지 않고 다른 점만 짧게 답해요.</li>
+          <li><b>대조 화면</b>: 맥미니 업데이트는 Claude가 제미나이 답을 읽고 공통 의견·쟁점까지 한 번에 써요. 붙여 넣은 의견은 화면이 항목별 점수 차이를 자동으로 맞춰 보여 줘요.</li>
         </ol>
       </div>
     `}
@@ -644,7 +660,7 @@ export function initAiEvents() {
     if (e.target.closest("[data-aicopy]")) {
       const g = APP.games.find(x => x.id === studioState.gameId);
       if (!g) return;
-      const text = buildAiPrompt(g, studioState.lens, studioState.style);
+      const text = buildAiPrompt(g, studioState.lens, studioState.style, studioState.provider);
       try {
         await navigator.clipboard.writeText(text);
         say("프롬프트를 복사했어요! Claude나 Gemini 채팅창에 붙여넣어 보세요.");
@@ -685,24 +701,31 @@ export function initAiEvents() {
       const id = studioState.gameId;
       const isOwn = studioState.lens === "own";
       const isGm = studioState.provider === "gemini";
-      const disputes = parsed.disputes;
+      // 다른 게임 답을 잘못 붙여 넣는 것을 막는다 (프롬프트가 "game" 칸을 달라고 함)
+      const cur = APP.games.find(x => x.id === id), nm = s => String(s ?? "").replace(/[\s:·()（）]/g, "").toLowerCase();
+      if (parsed.game && cur && ![cur.name_ko, cur.name_en].some(n => n && (nm(n).includes(nm(parsed.game)) || nm(parsed.game).includes(nm(n))))) {
+        say(`붙여 넣은 답은 '${parsed.game}' 평가예요. 지금 열린 게임은 '${cur.name_ko}'라 저장하지 않았어요.`);
+        return;
+      }
+      delete parsed.game;
+      if (studioState.lens !== "exp") delete parsed.exp_rec;
+      if (isOwn) { delete parsed.rec; } else delete parsed.keep;
+      const disputes = Array.isArray(parsed.disputes) ? parsed.disputes.map(d => ({ topic: d.topic, claude: isGm ? d.first : d.mine, gemini: isGm ? d.mine : d.first, note: d.note })) : null;
       delete parsed.disputes;
+      parsed.model = "웹 채팅 붙여 넣기";
 
       withToken(async () => {
         const ok = await saveGameChange(id, g => {
           if (isOwn) {
             const field = isGm ? "own_analysis_gemini" : "own_analysis";
             g[field] = { ...(g[field] || {}), ...parsed };
-            if (Array.isArray(disputes) && disputes.length) {
-              g.own_compare = { ...(g.own_compare || {}), disputes, checked: TODAY };
-            }
+            if (disputes?.length) g.own_compare = { disputes, checked: TODAY };
             return `${isGm ? "Gemini" : "Claude"} 보유·취향 평가 업데이트`;
           } else {
             const field = isGm ? "analysis_gemini" : "analysis";
             g[field] = { ...(g[field] || {}), ...parsed };
-            if (Array.isArray(disputes) && disputes.length) {
-              g.compare = { ...(g.compare || {}), disputes, checked: TODAY };
-            }
+            // 예전 대조(공통 의견·새 정보)는 바뀌기 전 의견에 대한 것이라 쟁점과 함께 새로 쓴다
+            if (disputes?.length) g.compare = { disputes, checked: TODAY };
             return `${isGm ? "Gemini" : "Claude"} ${studioState.lens === "exp" ? "확장 " : ""}구매 평가 업데이트`;
           }
         });
