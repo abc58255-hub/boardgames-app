@@ -153,6 +153,10 @@ async function refreshData(hardReload = false) {
     b?.setAttribute("aria-busy", "true");
     ptr.textContent = "앱 화면 새로 받는 중…";
     ptr.classList.add("show");
+    // 아이폰 홈 화면 앱은 js 파일을 오래 들고 있어서, 먼저 새로 받아 캐시를 바꾼 뒤 다시 연다
+    const own = [...document.querySelectorAll('link[rel="stylesheet"][href^="styles"], script[src^="js/"]')].map(e => e.getAttribute("href") || e.getAttribute("src"));
+    const mods = ["state", "github", "interest", "ai", "money", "plays"].map(m => `js/${m}.js`);
+    await Promise.all(["./", ...own, ...mods].map(f => fetch(f, { cache: "reload" }).catch(() => null)));
     location.replace(location.pathname + "?v=" + Date.now() + location.hash);
     return;
   }
