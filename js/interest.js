@@ -788,7 +788,7 @@ const saveDecision = (id, d) => saveGameChange(id, g => {
   return `분류 변경: ${prev} → ${d}${note}`;
 });
 
-const saveExpansion = (id, name, d) => saveGameChange(id, g => {
+function applyExpansion(g, name, d) {
   const asBundle = d === "구매완료:묶음";
   if (asBundle) d = "구매완료";
   const x = (g.expansions || []).find(x => x.name === name);
@@ -833,7 +833,42 @@ const saveExpansion = (id, name, d) => saveGameChange(id, g => {
     setFocusPaid(true);
   }
   return `확장 '${name}' 분류: ${prev} → ${d}${note}`;
-});
+}
+
+// 확장 분류는 잠깐 모았다가 한 번에 저장한다 (하나 바꾸고 저장을 기다릴 필요 없게)
+const xq = new Map(); // 게임 id → Map(확장 이름 → { d, prev })
+let xTimer = null, xBusy = false;
+const xOf = (id, name) => APP.games.find(g => g.id === id)?.expansions?.find(x => x.name === name);
+const xPending = () => [...xq.values()].reduce((n, q) => n + q.size, 0);
+function showPendingExpansions() { // 저장 전 화면을 다시 그려도 고른 값이 보이게
+  for (const [id, q] of xq) for (const [name, v] of q) { const x = xOf(id, name); if (x) x.decision = v.d.split(":")[0]; }
+}
+function queueExpansion(id, name, d, sel) {
+  const q = xq.get(id) ?? new Map();
+  q.set(name, { d, prev: q.get(name)?.prev ?? xOf(id, name)?.decision ?? "미분류" });
+  xq.set(id, q);
+  showPendingExpansions();
+  sel.className = `statesel ${DCLASS[d.split(":")[0]] || "d-none"}`;
+  say(`확장 ${xPending()}개 바꾸는 중… 다 고르면 한 번에 저장돼요.`);
+  clearTimeout(xTimer);
+  xTimer = setTimeout(flushExpansions, 1500);
+}
+async function flushExpansions() {
+  if (xBusy) { xTimer = setTimeout(flushExpansions, 500); return; }
+  xBusy = true;
+  try {
+    for (const [id, q] of [...xq]) {
+      xq.delete(id);
+      const list = [...q];
+      const ok = await saveGameChange(id, g => {
+        const ev = list.map(([n, v]) => applyExpansion(g, n, v.d)).filter(Boolean);
+        return ev.length > 1 ? `확장 ${ev.length}개 분류: ${ev.map(e => e.replace(/^확장 '(.*?)' 분류: /, "$1 ")).join(" / ")}` : ev[0] ?? null;
+      });
+      if (!ok) { for (const [n, v] of list) { const x = xOf(id, n); if (x) x.decision = v.prev; } APP.hooks.route(); } // 실패하면 화면도 되돌린다
+      if (xq.size) { showPendingExpansions(); APP.hooks.route(); } // 저장 중에 더 고른 것
+    }
+  } finally { xBusy = false; }
+}
 
 function findOrderIn(g, oid, fallbackIdx) {
   const list = g.orders || [];
@@ -1203,6 +1238,6 @@ export function initInterestEvents() {
   document.addEventListener("change", e => {
     const t = e.target;
     if (t.matches("[data-decsel]")) return withToken(() => saveDecision(APP.selected, t.value));
-    if (t.matches("[data-xsel]")) return withToken(() => saveExpansion(t.dataset.xg, t.dataset.xn, t.value));
+    if (t.matches("[data-xsel]")) return withToken(() => queueExpansion(t.dataset.xg, t.dataset.xn, t.value, t));
   });
 }
