@@ -945,6 +945,7 @@ const applyDrawerSize = () => {
   }
 };
 
+let drawnId = null; // 지금 상세에 그려진 게임 (닫으면 비운다)
 export function renderDrawer() {
   if (APP.selected === null && APP.drawerOpen) {
     document.getElementById("drawer-body").innerHTML = compareView();
@@ -954,7 +955,15 @@ export function renderDrawer() {
   const g = APP.games.find(x => x.id === APP.selected);
   if (!g) return closeDrawer();
   renderCmpBar();
-  document.getElementById("drawer-body").innerHTML = detailHtml(g);
+  // 같은 게임을 다시 그릴 때(저장 직후 등) 펼쳐 둔 접힘과 스크롤 위치를 그대로 둔다
+  const body = document.getElementById("drawer-body"), same = drawnId === g.id;
+  const opened = same ? [...body.querySelectorAll("details[open] > summary")].map(s => s.textContent) : [];
+  const sc = body.closest(".drawer-panel"), top = sc?.scrollTop ?? 0;
+  body.innerHTML = detailHtml(g);
+  drawnId = g.id;
+  if (!same) return;
+  body.querySelectorAll("details > summary").forEach(s => { if (opened.includes(s.textContent)) s.parentElement.open = true; });
+  if (sc) sc.scrollTop = top;
 }
 
 export function openCompare() {
@@ -991,6 +1000,7 @@ export function openGame(id) {
 
 export function closeDrawer() {
   APP.drawerOpen = false;
+  drawnId = null;
   document.getElementById("drawer").hidden = true;
   removeOverlay("drawer");
 }
