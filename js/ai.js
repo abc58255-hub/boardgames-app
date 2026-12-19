@@ -301,6 +301,10 @@ export function evaluationSectionHtml(g) {
 // ==========================================================================
 
 const studio = { gameId: null, provider: "claude" };
+// 확장 decision을 AI가 오해하지 않게 말로 풀어 쓴다
+const EXP_SAY = { "보유": "가지고 있음", "구매완료": "주문함·배송 대기", "구매예정": "사려는 중", "보류": "살지 고민 중", "미구매": "안 사기로 함", "방출": "팔았음", "미분류": "아직 안 정함 (가졌는지도 모름)" };
+const FUND_ST = ["예정", "진행중", "레이트플레지", "종료", "배송중", "완료"];
+const isDate = d => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
 const REC_LV = "강력 추천|추천|조건부 추천|보류|비추천 중 하나";
 const KEEP_LV = "평생 소장|주력 로테이션|가끔 별미|보류·관망|방출 고려 중 하나";
 const DEF_AXES = ["솔로", "난이도", "플레이 시간", "게임 평가", "구하기 쉬움"]; // 맥미니 제미나이 조사와 같은 축
@@ -353,10 +357,11 @@ export function buildAiPrompt(g, provider = studio.provider) {
   const avg = rated.length ? Math.round(rated.reduce((a, x) => a + x, 0) / rated.length * 10) / 10 : null;
   const quotes = ps.map(p => p.oneline).filter(Boolean).slice(-3);
   const priceLines = [
-    ...(g.editions || []).map(e => `- 판본 「${e.name}」: ${e.price_krw != null ? won(e.price_krw) : "가격 모름"}${e.availability ? ` · ${e.availability}` : ""}${e.checked ? ` (${e.checked} 기록)` : ""}`),
-    ...(g.expansions || []).map(x => `- 확장 「${x.name}」 [${x.decision || "미분류"}]: ${x.price_krw != null ? won(x.price_krw) : "가격 모름"}${x.availability ? ` · ${x.availability}` : ""}`)
+    ...(owned ? [] : (g.editions || []).map(e => `- 판본 「${e.name}」: ${e.price_krw != null ? won(e.price_krw) : "가격 모름"}${e.availability ? ` · ${e.availability}` : ""}${e.checked ? ` (${e.checked} 기록)` : ""}`)),
+    ...(g.expansions || []).map(x => `- 확장 「${x.name}」 [${EXP_SAY[x.decision] || EXP_SAY["미분류"]}]: ${x.price_krw != null ? won(x.price_krw) : "가격 모름"}${x.availability ? ` · ${x.availability}` : ""}`)
   ];
-  const funds = (g.fundings || []).filter(f => f.korean).map(f => `${f.platform || "펀딩"} ${f.status || ""} (${f.start || "?"}~${f.end || "?"})`).join(", ");
+  const ownedEds = owned ? (g.editions || []).map(e => e.name).filter(Boolean) : [];
+  const funds = (g.fundings || []).filter(f => f.korean).map(f => `- ${f.platform || "펀딩"}: ${f.status || "?"} (${f.start || "?"}~${f.end || "?"})`).join("\n");
   const ask = targets.length
     ? `본판${owned ? "은 이미 가지고 있고" : "도 아직 없고"}, 확장 「${targets.join("」, 「")}」 구매를 고민 중이야. exp_rec에는 확장 구매 의견을, rec에는 확장까지 포함한 게임 전체 평가를 써줘.`
     : owned ? "이미 가지고 있는 게임이야. rec에는 확장까지 포함한 게임 전체 평가를 써줘."
@@ -382,6 +387,8 @@ export function buildAiPrompt(g, provider = studio.provider) {
     owned && `"rule_tip": "오랜만에 할 때 헷갈리기 쉬운 규칙·세팅"`,
     owned && `"exp_tip": "확장을 언제 넣으면 좋은지"`,
     `"prices": [ { "name": "위 가격 목록의 이름 그대로", "price_krw": 숫자 또는 null, "availability": "판매 중|품절|선주문|펀딩 중|절판 등", "source_url": "출처 주소" } ]`,
+    `"new_items": [ { "name": "한국어 이름 (영어 이름)", "kind": "확장|프로모|판본", "korean": "한국어판 있음|없음|확인 못함", "price_krw": 숫자 또는 null, "availability": "판매 중|선주문|해외만 출시|출시 예정 등", "source_url": "출처 주소" } ]`,
+    `"fundings": [ { "platform": "텀블벅|와디즈 등", "status": "예정|진행중|레이트플레지|종료|배송중|완료 중 하나", "start": "YYYY-MM-DD 또는 null", "end": "YYYY-MM-DD 또는 null", "source_url": "출처 주소" } ]`,
     `"news": ["최근 소식 한 줄 (YYYY-MM-DD)"]`,
     other && `"agree": [${q(otherName + " 의견과 같은 점")}]`,
     other && `"disputes": [ { "topic": "다른 점", "other": ${q(otherName + " 의견")}, "mine": "너의 의견", "note": "왜 다르게 보는지" } ]`
@@ -390,13 +397,19 @@ export function buildAiPrompt(g, provider = studio.provider) {
   return `보드게임 「${g.name_ko}」을 웹에서 조사하고 내 취향 기준으로 평가해줘.
 - 최신 가격·재고·평판은 웹에서 직접 확인하고, 확인 못 한 건 추측하지 말고 null이나 "확인 못함"으로 써줘.
 - 답은 맨 아래 형식의 JSON 코드블록 하나만 쓰고, 그 밖에는 아무 말도 쓰지 마. 문장은 한국어 해요체로 짧게. pros·cons는 각 3개.
+- prices에는 아래 가격 목록에 있는 것만 써줘. 목록에 없는 확장·프로모·새 판본(해외에만 나온 것 포함)은 new_items에, 없으면 []로.
+- fundings에는 한국어판 펀딩·선주문만 지금 상태로 써줘 (아래 기록이 틀렸으면 바로잡아줘). 없으면 [].
+- news는 날짜를 확인한 소식만 써줘. 날짜를 모르면 그 소식은 빼줘.${owned ? `
+- 본판은 이미 가지고 있으니 본판 가격은 찾지 마. 점수 '구하기 쉬움'은 확장·추가 구성물 기준으로 매겨줘.` : ""}
 
 [평가 주제] ${ask}
 
 [게임 정보 (내 정리함 기록)]
 ${g.name_ko} (${g.name_en || ""}) · ${b.players || "?"}명${b.best_players ? `(베스트 ${b.best_players})` : ""} · ${b.time_min || "?"}분 · 웨이트 ${b.weight ?? "?"} · BGG ${b.bgg_rating ?? "?"}${b.bgg_rank ? ` (${b.bgg_rank}위)` : ""}
 솔로: ${s.supported ? s.mode || "지원" : "미지원"}${s.notes ? ` · ${s.notes}` : ""}
-메커니즘: ${(b.mechanics || []).join(", ") || "모름"}${funds ? `\n펀딩: ${funds}` : ""}
+메커니즘: ${(b.mechanics || []).join(", ") || "모름"}${ownedEds.length ? `\n가진 판본: ${ownedEds.join(", ")}` : ""}
+한국어판 펀딩 기록:
+${funds || "- 기록 없음"}
 가격 목록:
 ${priceLines.join("\n") || "- 기록 없음"}
 
@@ -457,6 +470,36 @@ export function applyAiAnswer(g, ans, provider) {
     if (p.availability && p.availability !== "확인 못함") it.availability = p.availability;
     it.checked = TODAY; it.checked_by = `${who} 웹`;
   }
+  // 3-1) 새 확장·프로모: 미분류로 추가 (맥미니 업데이트와 같은 규칙). 새 판본은 칸이 많아 메모로만
+  let added = 0;
+  for (const n of Array.isArray(ans.new_items) ? ans.new_items : []) {
+    const name = String(n?.name ?? "").trim();
+    if (!name || items.some(x => nm(x.name) === nm(name) || nm(x.name).includes(nm(name)) || nm(name).includes(nm(x.name)))) continue;
+    const price = typeof n.price_krw === "number" && n.price_krw > 0 ? Math.round(n.price_krw) : null;
+    const avail = [n.korean && `한국어판 ${String(n.korean).replace(/^한국어판\s*/, "")}`, n.availability !== "확인 못함" && n.availability].filter(Boolean).join(" · ") || null;
+    if (n.kind === "판본") { notes.push(`새 판본: ${name}${price != null ? ` ${won(price)}` : ""}${avail ? ` · ${avail}` : ""}`); continue; }
+    const it = { name, decision: "미분류", price_krw: price, availability: avail, solo_value: null, checked: TODAY, checked_by: `${who} 웹` };
+    (g.expansions ||= []).push(it); items.push(it); added++;
+  }
+  // 3-2) 한국어판 펀딩: 같은 플랫폼(여러 개면 시작일까지 같은 것)의 상태·기간을 고친다. 새 펀딩은 아직 안 끝난 것만 추가
+  let funded = 0;
+  for (const f of Array.isArray(ans.fundings) ? ans.fundings : []) {
+    if (!f?.platform || !FUND_ST.includes(f.status)) continue;
+    const mine = (g.fundings || []).filter(x => x.korean && (nm(x.platform).includes(nm(f.platform)) || nm(f.platform).includes(nm(x.platform))));
+    const hit = mine.find(x => isDate(f.start) && x.start === f.start) ?? (mine.length === 1 && !(isDate(f.start) && mine[0].start && mine[0].start !== f.start) ? mine[0] : null);
+    if (hit) {
+      const before = `${hit.status}|${hit.start}|${hit.end}`;
+      hit.status = f.status;
+      if (isDate(f.start)) hit.start = f.start;
+      if (isDate(f.end)) hit.end = f.end;
+      if (f.source_url?.startsWith?.("https://") && !hit.url) hit.url = f.source_url;
+      if (before !== `${hit.status}|${hit.start}|${hit.end}`) funded++;
+    } else if (["예정", "진행중", "레이트플레지"].includes(f.status)) {
+      (g.fundings ||= []).push({ korean: true, platform: String(f.platform), url: f.source_url?.startsWith?.("https://") ? f.source_url : null, status: f.status,
+        start: isDate(f.start) ? f.start : null, end: isDate(f.end) ? f.end : null, fx: null, tiers: [], estimated_delivery: null, pay_date: null, note: `${who} 웹 답에서 추가` });
+      funded++;
+    }
+  }
   const sp = shownPrice(g), h = g.price_history || [];
   if (sp != null && h.at(-1)?.price !== sp) g.price_history = [...h, { date: TODAY, price: sp }];
   // 4) 대조: 바뀐 의견 기준으로 새로 쓴다 (예전 대조는 예전 의견에 대한 것이라 버린다)
@@ -471,7 +514,7 @@ export function applyAiAnswer(g, ans, provider) {
     };
   } else if (info.length) g.compare = { checked: TODAY, agree: [], disputes: [], new_info: info };
   else delete g.compare;
-  return `${who} 웹 답 반영: ${targets.length ? "확장·" : ""}의견${owned && ans.keep?.level ? "·보유 활용" : ""}${changed ? ` · 가격 ${changed}건` : ""}`;
+  return `${who} 웹 답 반영: ${targets.length ? "확장·" : ""}의견${owned && ans.keep?.level ? "·보유 활용" : ""}${changed ? ` · 가격 ${changed}건` : ""}${added ? ` · 새 확장 ${added}개` : ""}${funded ? ` · 펀딩 ${funded}건` : ""}`;
 }
 
 export function openAiStudio(gameId) {
