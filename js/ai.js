@@ -521,7 +521,8 @@ export function openAiStudio(gameId) {
   const g = APP.games.find(x => x.id === gameId);
   if (!g) return;
   studio.gameId = gameId;
-  studio.provider = g.analysis && !g.analysis_gemini ? "gemini" : "claude";
+  // Claude 의견은 맥미니가 쓰니, 있으면 보통 제미나이만 붙여 넣는다
+  studio.provider = g.analysis?.rec ? "gemini" : "claude";
   renderAiStudio();
   document.getElementById("ai-modal").hidden = false;
   pushOverlay("ai-modal", () => { document.getElementById("ai-modal").hidden = true; });
@@ -540,7 +541,7 @@ function renderAiStudio() {
   const promptText = buildAiPrompt(g, studio.provider);
   box.innerHTML = `<div class="ai-studio">
     <h2>✨ AI 평가 도우미 · ${esc(g.name_ko)}</h2>
-    <p class="small" style="margin:0">맥미니 [정보 업데이트]와 같은 내용을 웹 채팅으로 받아요. 다른 점은 직접 옮기느냐뿐이에요.<br>평가 주제: <b>${esc(t.label)}</b></p>
+    <p class="small" style="margin:0">${g.analysis?.rec ? "Claude 의견은 맥미니가 게임 추가·정보 업데이트 때 자동으로 써요. 보통은 <b>Gemini만</b> 붙여 넣으면 돼요." : "아직 Claude 의견이 없어요. Claude도 여기서 붙여 넣거나 [정보 업데이트]로 맥미니에 맡겨 주세요."}<br>평가 주제: <b>${esc(t.label)}</b></p>
     <div class="studio-box">
       <div class="studio-row">
         <span class="studio-lbl">1. 어느 AI에 물어볼까요?</span>
@@ -558,7 +559,7 @@ function renderAiStudio() {
     <div class="studio-box">
       <span class="studio-lbl">3. ${who}의 답을 통째로 붙여 넣기</span>
       <textarea id="ai-paste-in" class="ai-paste" placeholder="웹 채팅에서 받은 답 전체를 붙여 넣어 주세요. 코드블록 기호나 앞뒤 인사말이 섞여 있어도 괜찮아요."></textarea>
-      <p class="small" style="margin:0">저장하면 ${who} 의견${t.owned ? "·보유 활용 평가" : ""}·두 AI 대조를 새로 쓰고, 답에 나온 가격을 반영해요. 맥미니 정보 업데이트(Claude만)를 해도 붙여 넣은 제미나이 의견은 남아요. 보유 활용 평가도 그대로예요.</p>
+      <p class="small" style="margin:0">저장하면 ${who} 의견${t.owned ? "·보유 활용 평가" : ""}·두 AI 대조를 새로 쓰고, 답에 나온 가격을 반영해요. 맥미니 정보 업데이트(Claude만)는 Claude 쪽만 새로 쓰고, 붙여 넣은 제미나이 의견은 그대로 둬요.</p>
       <div class="studio-row" style="justify-content:flex-end">
         <button type="button" class="chip" data-aiclose>취소</button>
         <button type="button" class="chip primary" data-aisave>정리함에 저장</button>
