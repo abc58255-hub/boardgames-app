@@ -1075,6 +1075,7 @@ ul.reasons .mk { font-family: var(--f-data); font-weight: 600; width: 1em; flex:
 .mylist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .mylist li { display: grid; grid-template-columns: 1.4em 1fr auto; gap: 6px; align-items: baseline; }
 .mylist li.xnone { opacity: .48; }
+.xallown { margin-top: 10px; }
 .foldsec > summary { cursor: pointer; color: var(--accent); font-size: .88rem; padding: 6px 0; font-weight: 500; }
 .xlist { display: grid; gap: 8px; }
 .xrow {

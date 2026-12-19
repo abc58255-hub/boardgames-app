@@ -492,6 +492,7 @@ const XMARK = { "보유": ["✓", "보유"], "구매완료": ["🚚", "배송 �
 function mineSection(g) {
   if (!(g.expansions || []).length) return "";
   const c = expCount(g) ?? { have: 0, coming: 0 };
+  const rest = g.expansions.filter(x => !["보유", "미구매", "방출"].includes(x.decision));
   const del = x => (g.orders || []).find(o => !o.received && (o.includes || []).some(n => n.includes(x.name.split(" (")[0])))?.delivery;
   return `<section>
     <h3><span>내 확장 <span class="small" style="font-weight:400">보유 ${c.have}${c.coming ? ` · 배송 대기 ${c.coming}` : ""} / 전체 ${g.expansions.length}</span></span></h3>
@@ -499,6 +500,7 @@ function mineSection(g) {
       const m = XMARK[x.decision];
       return `<li class="${m ? "" : "xnone"}"><span class="xm" aria-hidden="true">${m ? m[0] : "·"}</span><span>${esc(x.name)}</span><span class="small nowrap">${m ? m[1] + (x.decision === "구매완료" && del(x) ? ` · ${esc(del(x))}` : "") : "없음"}</span></li>`;
     }).join("")}</ul>
+    ${rest.length >= 2 ? `<button type="button" class="chip xallown" data-xallown="${esc(g.id)}">나머지 ${rest.length}개 모두 보유로</button>` : ""}
   </section>`;
 }
 
@@ -848,7 +850,7 @@ function queueExpansion(id, name, d, sel) {
   q.set(name, { d, prev: q.get(name)?.prev ?? xOf(id, name)?.decision ?? "미분류" });
   xq.set(id, q);
   showPendingExpansions();
-  sel.className = `statesel ${DCLASS[d.split(":")[0]] || "d-none"}`;
+  if (sel) sel.className = `statesel ${DCLASS[d.split(":")[0]] || "d-none"}`;
   say(`확장 ${xPending()}개 바꾸는 중… 다 고르면 한 번에 저장돼요.`);
   clearTimeout(xTimer);
   xTimer = setTimeout(flushExpansions, 1500);
@@ -1103,6 +1105,16 @@ export function initInterestEvents() {
       return renderInterestBody();
     }
 
+    const xa = e.target.closest("[data-xallown]");
+    // 나머지 확장 모두 보유로: 한 번에 저장하고, 구매 기록이 없는 것들은 기록 하나로 묶는다
+    if (xa) return withToken(() => saveGameChange(xa.dataset.xallown, g => {
+      const xs = (g.expansions || []).filter(x => !["보유", "미구매", "방출"].includes(x.decision));
+      const bare = xs.filter(x => !(g.orders || []).some(o => coversX(o, x)));
+      if (bare.length > 1) (g.orders ??= []).unshift({ id: makeOrderId(), date: TODAY, type: "확장", package: `확장 ${bare.length}종`, includes: bare.map(x => x.name),
+        paid_krw: bare.every(x => x.price_krw != null) ? bare.reduce((a, x) => a + x.price_krw, 0) : null, where: null, delivery: null, received: true });
+      const ev = xs.map(x => applyExpansion(g, x.name, "보유")).filter(Boolean);
+      return ev.length ? `확장 ${ev.length}개 모두 보유로${bare.length > 1 ? ` · 구매 기록 1건(확장 ${bare.length}종)` : ""}` : null;
+    }));
     const u = e.target.closest("[data-refresh]");
     if (u) return withToken(() => requestUpdate(u.dataset.refresh));
     const pr = e.target.closest("[data-price]");
