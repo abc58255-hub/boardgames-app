@@ -36,7 +36,8 @@ const OSTAGES = [
 ];
 
 export const liveFund = g =>
-  (g.fundings || []).find(f => f.korean && (f.status === "진행중" || f.status === "레이트플레지"));
+  // 마감일이 지난 진행중 펀딩은 데이터가 아직 안 고쳐졌어도 끝난 것으로 본다
+  (g.fundings || []).find(f => f.korean && (f.status === "진행중" || f.status === "레이트플레지") && !(f.status === "진행중" && f.end && f.end < TODAY));
 
 const fundKey = f => f.status === "예정" ? (f.start ?? "9999") : (f.end ?? "9999");
 const thinkExp = g => (g.expansions || []).some(x => x.decision === "보류");
