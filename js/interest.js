@@ -516,7 +516,7 @@ export function playStatsFor(gOrName) {
   const g = typeof gOrName === "string"
     ? (APP.games.find(x => x.name_ko === gOrName) ?? { id: null, name_ko: gOrName, plays: [] })
     : gOrName;
-  const ps = g.id ? mergedPlaysForGame(g) : APP.plays.filter(p => p.game === g.name_ko).sort((a, b) => a.date.localeCompare(b.date));
+  const ps = g.id ? mergedPlaysForGame(g) : APP.plays.filter(p => nz(p.game) === nz(g.name_ko)).sort((a, b) => a.date.localeCompare(b.date));
   const mins = ps.map(p => p.minutes).filter(Boolean);
   const mine = ps.map(p => p.players?.find(x => x.name === "나")?.score).filter(x => typeof x === "number");
   const scored = ps.filter(p => !p.result && (p.players || []).filter(x => typeof x.score === "number").length >= 2);

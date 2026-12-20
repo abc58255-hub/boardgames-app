@@ -1301,6 +1301,10 @@ details[open] summary { margin-bottom: 10px; }
 .cday .dcount { position: absolute; right: 3px; bottom: 3px; background: var(--accent); color: #fff; font-size: .68rem; border-radius: var(--r-pill); padding: 0 5px; }
 .cday.today { border-color: var(--accent); border-width: 1.5px; }
 .cday.sel { outline: 2px solid var(--ink); outline-offset: 1px; }
+.cday.has.meet { border-style: dashed; border-color: var(--accent); }
+.mtag { display: inline-block; padding: 0 6px; border-radius: var(--r-pill); border: 1px dashed var(--line-strong); color: var(--ink-soft); font-size: .72rem; line-height: 1.5; white-space: nowrap; vertical-align: 1px; }
+.meetsum li { justify-content: space-between; }
+.meetsum li > span { color: var(--muted); }
 .sec-title { font-size: 1.02rem; margin: 6px 0 0; }
 
 /* Photo Grid & Score Chart & Year Review */
@@ -1389,6 +1393,7 @@ details[open] summary { margin-bottom: 10px; }
   font-weight: 400 !important;
 }
 .mrow-wide { grid-column: 1 / -1; }
+.mrow[hidden] { display: none !important; }
 .mic { font-size: 1rem; flex: none; }
 .pform .mi { border: 0 !important; background: none !important; padding: 0 !important; font-size: .94rem; font-weight: 600; color: var(--ink); flex: 1; min-width: 0; outline: none; }
 .pform .mi::placeholder { font-weight: 400; color: var(--muted); }

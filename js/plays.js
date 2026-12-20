@@ -3,12 +3,12 @@
 // ==========================================================================
 
 import {
-  APP, BOT, TODAY, DOW, store, esc, won, shortDate, say,
+  APP, BOT, TODAY, DOW, store, esc, won, shortDate, say, nz,
   matchPlay, modeOf, winners, pushOverlay, removeOverlay
 } from "./state.js";
 import {
   withToken, commitAtomic, readRepoJson, persistLocalSnapshot,
-  photoURL, evictPhotoCache, hydratePhotos
+  photoURL, evictPhotoCache, hydratePhotos, requestAdd
 } from "./github.js";
 import { sumPaid } from "./money.js";
 import { playStatsFor } from "./interest.js";
@@ -17,6 +17,7 @@ export const pstate = {
   open: new Set(),
   view: store.get("p-view", "list"),
   sort: store.get("p-sort", "new"),
+  scope: store.get("p-scope", "all"),
   q: "",
   year: Number(TODAY.slice(0, 4)),
   yearAll: false,
@@ -59,10 +60,22 @@ const gameNames = () =>
     .sort((a, b) => a.localeCompare(b, "ko"));
 
 const findGameByNameOrId = (name, gameId) =>
-  (gameId && APP.games.find(g => g.id === gameId)) || APP.games.find(g => g.name_ko === name) || null;
+  (gameId && APP.games.find(g => g.id === gameId)) || APP.games.find(g => nz(g.name_ko) === nz(name)) || null;
 
 const gameImage = (name, gameId) =>
   findGameByNameOrId(name, gameId)?.image ?? (APP.coll?.games || []).find(g => g.name === name)?.image ?? null;
+
+// 모임 게임 = 내 게임(보유·구매완료·방출)이 아닌 게임. 나중에 사면 저절로 내 게임으로 넘어간다
+const MINE = ["보유", "구매완료", "방출"];
+const isMeetName = (name, gameId) => !MINE.includes(findGameByNameOrId(name, gameId)?.decision);
+const isMeet = p => isMeetName(p.game, p.game_id);
+const PSCOPES = [["all", "전체"], ["mine", "내 게임"], ["meet", "모임 게임"]];
+const scoped = () => pstate.scope === "all" ? APP.plays : APP.plays.filter(p => isMeet(p) === (pstate.scope === "meet"));
+// 띄어쓰기만 다른 이름은 정리함이나 예전 기록의 표기로 맞춘다
+const canonName = name =>
+  APP.games.find(g => nz(g.name_ko) === nz(name))?.name_ko ?? APP.plays.find(p => nz(p.game) === nz(name))?.game ?? name;
+const meetTag = owner => `<span class="mtag">모임${owner ? ` · ${esc(owner)} 게임` : ""}</span>`;
+const canWant = name => !findGameByNameOrId(name); // 정리함에 아직 없는 게임만 관심 게임으로 추가
 
 const remembered = k => {
   try { return JSON.parse(store.get(k, "[]")); } catch { return []; }
@@ -102,7 +115,7 @@ const collage = (list, layout, pid) =>
   }).join("")}</div>`;
 
 const isFirstPlay = p =>
-  !APP.plays.some(q => (p.game_id && q.game_id ? q.game_id === p.game_id : q.game === p.game) && q.id !== p.id && stamp(q) < stamp(p));
+  !APP.plays.some(q => (p.game_id && q.game_id ? q.game_id === p.game_id : nz(q.game) === nz(p.game)) && q.id !== p.id && stamp(q) < stamp(p));
 
 const resultTag = p => {
   const m = modeOf(p), ps = p.players || [], me = ps.find(x => x.name === "나");
@@ -118,7 +131,9 @@ const resultTag = p => {
 function playCard(p) {
   const w = winners(p), ph = photosOf(p), m = modeOf(p), ps = p.players || [];
   const others = ps.filter(x => x.name !== "나" && x.name !== BOT).map(x => x.name);
+  const meet = isMeet(p);
   const line = [
+    meet && meetTag(p.owner),
     p.rating ? `<span class="pst" aria-label="별점 ${p.rating}점">${"★".repeat(p.rating)}</span>` : "",
     p.place && `📍 ${esc(p.place)}`,
     p.scenario && `🎭 ${esc(p.scenario)}`,
@@ -159,7 +174,7 @@ function playCard(p) {
           ${line ? `<span class="pc-line">${line}</span>` : ""}
           ${p.oneline ? `<span class="pc-one">${esc(p.oneline)}</span>` : ""}
         </span>
-        <span class="pc-side">${rt ? `<span class="pill ${rt.good === true ? "d-buy" : rt.good === false ? "d-no" : "d-none"}">${esc(rt.t)}</span>` : ""}${isFirstPlay(p) ? `<span class="pill d-done">첫 플레이</span>` : ""}</span>
+        <span class="pc-side">${rt ? `<span class="pill ${rt.good === true ? "d-buy" : rt.good === false ? "d-no" : "d-none"}">${esc(rt.t)}</span>` : ""}${isFirstPlay(p) ? `<span class="pill d-done">첫 플레이</span>` : ""}${meet && p.rating >= 4 && canWant(p.game) ? `<span class="pill d-buy">사볼까?</span>` : ""}</span>
       </summary>
       <div class="pc-more">
         ${ph.length ? collage(ph, p.layout, p.id) : ""}
@@ -168,7 +183,7 @@ function playCard(p) {
         ${p.review ? `<p class="preview">${esc(p.review)}</p>` : ""}
         <div class="pacts">
           <button type="button" class="linkbtn" data-pedit="${esc(p.id)}">수정</button>
-          ${matchedG ? `<button type="button" class="linkbtn" data-open="${esc(matchedG.id)}">게임 상세</button>` : ""}
+          ${matchedG ? `<button type="button" class="linkbtn" data-open="${esc(matchedG.id)}">게임 상세</button>` : meet ? `<button type="button" class="linkbtn" data-meetadd="${esc(p.game)}">관심 게임에 추가</button>` : ""}
           <button type="button" class="linkbtn pdel" data-pdel="${esc(p.id)}">${del ? "한 번 더 누르면 삭제돼요" : "삭제"}</button>
         </div>
       </div>
@@ -184,6 +199,7 @@ export function renderPlays() {
       <button type="button" class="chip primary" data-pnew>+ 플레이 기록하기</button>
       <button type="button" id="p-timerbar" class="chip tbar" data-pnew hidden>⏱ <span class="tlive">0:00</span> 진행 중 · 기록하기</button>
       <div class="seg pviews" role="group" aria-label="보기 방식">${[["list", "목록"], ["cal", "달력"], ["game", "게임별"], ["photo", "사진"], ["year", "결산"]].map(([v, t]) => `<button type="button" class="chip" data-pview="${v}" aria-pressed="${pstate.view === v}">${t}</button>`).join("")}</div>
+      ${pstate.scope !== "all" || APP.plays.some(isMeet) ? `<div class="seg pviews" role="group" aria-label="어떤 게임">${PSCOPES.map(([v, t]) => `<button type="button" class="chip" data-pscope="${v}" aria-pressed="${pstate.scope === v}">${t}</button>`).join("")}</div>` : ""}
       ${pstate.view === "list" ? `<select class="psort" data-psort aria-label="정렬">${Object.entries(PSORTS).map(([k, [t]]) => `<option value="${k}"${pstate.sort === k ? " selected" : ""}>${t}</option>`).join("")}</select><input id="p-q" class="pq" type="search" placeholder="게임·사람·장소·시나리오·소감 검색" value="${esc(pstate.q)}" aria-label="기록 검색">` : ""}
       <span class="small">총 ${APP.plays.length}회 · 이번 달 ${monthCount}회</span>
     </div>
@@ -209,7 +225,7 @@ export function renderPlaysBody() {
     ...(p.players || []).flatMap(x => [x.name, x.role]),
     ...(p.expansions || [])
   ].filter(Boolean).join(" ").toLowerCase().includes(q);
-  const sorted = APP.plays.filter(hit).sort((PSORTS[pstate.sort] ?? PSORTS.new)[1]);
+  const sorted = scoped().filter(hit).sort((PSORTS[pstate.sort] ?? PSORTS.new)[1]);
 
   if (pstate.view === "game") {
     el.innerHTML = gameView();
@@ -228,7 +244,7 @@ export function renderPlaysBody() {
     el.innerHTML = sorted.length
       ? `<div class="plist">${sorted.map(playCard).join("")}</div>`
       : APP.plays.length
-        ? `<p class="none">'${esc(pstate.q.trim())}'에 맞는 기록이 없어요.</p>`
+        ? `<p class="none">${q ? `'${esc(pstate.q.trim())}'에 맞는 기록이 없어요.` : "이 보기에 맞는 기록이 없어요."}</p>`
         : `<p class="none">아직 기록이 없어요. [+ 플레이 기록하기]로 첫 판을 남겨 보세요.</p>`;
     return hydratePhotos(el);
   }
@@ -237,12 +253,12 @@ export function renderPlaysBody() {
   const [y, m] = pstate.month.split("-").map(Number);
   const daysIn = new Date(y, m, 0).getDate(), lead = new Date(y, m - 1, 1).getDay();
   const byDay = {};
-  for (const p of APP.plays) if (p.date?.startsWith(pstate.month)) (byDay[p.date] ??= []).push(p);
+  for (const p of scoped()) if (p.date?.startsWith(pstate.month)) (byDay[p.date] ??= []).push(p);
   const cells = [];
   for (let i = 0; i < lead; i++) cells.push(`<span class="cday empty"></span>`);
   for (let d = 1; d <= daysIn; d++) {
     const key = `${pstate.month}-${String(d).padStart(2, "0")}`, list = byDay[key] || [];
-    cells.push(`<button type="button" class="cday${list.length ? " has" : ""}${key === TODAY ? " today" : ""}${key === pstate.day ? " sel" : ""}" data-pday="${key}" aria-label="${m}월 ${d}일${list.length ? `, ${list.length}판` : ""}">
+    cells.push(`<button type="button" class="cday${list.length ? " has" : ""}${list.some(isMeet) ? " meet" : ""}${key === TODAY ? " today" : ""}${key === pstate.day ? " sel" : ""}" data-pday="${key}" aria-label="${m}월 ${d}일${list.length ? `, ${list.length}판` : ""}">
       ${list.length ? imgTag(firstImg(list[0]), "") : ""}
       <span class="dnum">${d}</span>${list.length > 1 ? `<span class="dcount">${list.length}</span>` : ""}
     </button>`);
@@ -279,33 +295,40 @@ function scoreChart(ps) {
 }
 
 function gameView() {
-  if (!APP.plays.length) return `<p class="none">아직 기록이 없어요.</p>`;
-  const names = [...new Set(APP.plays.map(p => p.game))];
+  const list = scoped();
+  if (!list.length) return `<p class="none">${APP.plays.length ? "이 보기에 맞는 기록이 없어요." : "아직 기록이 없어요."}</p>`;
+  const names = [...new Map(list.map(p => [nz(p.game), p.game])).values()]; // 띄어쓰기만 다른 이름은 한 게임으로
   const rows = names.map(n => {
-    const g = APP.games.find(x => x.name_ko === n);
+    const g = findGameByNameOrId(n);
     const st = playStatsFor(g || n);
-    const ps = APP.plays.filter(p => (g ? matchPlay(p, g) : p.game === n)).sort((a, b) => stamp(a).localeCompare(stamp(b)));
-    return { n, g, st, ps };
+    const ps = APP.plays.filter(p => (g ? matchPlay(p, g) : nz(p.game) === nz(n))).sort((a, b) => stamp(a).localeCompare(stamp(b)));
+    const avg = ps.filter(p => p.rating).map(p => p.rating);
+    return { n, g, st, ps, meet: isMeetName(n, g?.id), owner: ps.findLast(p => p.owner)?.owner, avg: avg.length ? avg.reduce((a, b) => a + b, 0) / avg.length : 0 };
   }).sort((a, b) => b.st.n - a.st.n || a.n.localeCompare(b.n, "ko"));
 
-  return `<div class="plist">${rows.map(({ n, g, st, ps }) => {
+  const card = ({ n, g, st, ps, meet, owner, avg }) => {
     const t = Object.fromEntries(st.tiles), win = t["승률"] ?? t["협력 성공률"];
     return `<article class="pcard2"><details>
       <summary>${imgTag(gameImage(n, g?.id), 'class="pthumb"') || `<span class="pthumb noimg">${esc(n.slice(0, 1))}</span>`}
-        <span class="pc-main"><span class="pc-top"><b>${esc(n)}</b></span><span class="pc-line">${st.n}회<span class="dot">·</span>마지막 ${esc(t["마지막 플레이"])}${t["최고 점수"] !== "—" ? `<span class="dot">·</span>최고 ${esc(t["최고 점수"])}` : ""}</span></span>
-        <span class="pc-side">${win && win !== "—" ? `<span class="pill d-none">${t["승률"] ? "승률" : "성공률"} ${esc(win)}</span>` : ""}</span>
+        <span class="pc-main"><span class="pc-top"><b>${esc(n)}</b></span><span class="pc-line">${meet ? meetTag(owner) + `<span class="dot">·</span>` : ""}${st.n}회<span class="dot">·</span>마지막 ${esc(t["마지막 플레이"])}${t["최고 점수"] !== "—" ? `<span class="dot">·</span>최고 ${esc(t["최고 점수"])}` : ""}</span></span>
+        <span class="pc-side">${win && win !== "—" ? `<span class="pill d-none">${t["승률"] ? "승률" : "성공률"} ${esc(win)}</span>` : ""}${meet && avg >= 4 && canWant(n) ? `<span class="pill d-buy">사볼까?</span>` : ""}</span>
       </summary>
       <div class="pc-more">
         <div class="stiles">${st.tiles.map(([k, v]) => `<div class="stile"><span class="k">${k}</span><b>${esc(v)}</b></div>`).join("")}</div>
         ${scoreChart(ps)}
-        ${g ? `<div class="pacts"><button type="button" class="linkbtn" data-open="${esc(g.id)}">게임 상세 보기</button><button type="button" class="linkbtn" data-pnew="${esc(n)}">+ 기록 추가</button></div>` : ""}
+        <div class="pacts">${g ? `<button type="button" class="linkbtn" data-open="${esc(g.id)}">게임 상세 보기</button>` : `<button type="button" class="linkbtn" data-meetadd="${esc(n)}">관심 게임에 추가</button>`}<button type="button" class="linkbtn" data-pnew="${esc(n)}">+ 기록 추가</button></div>
       </div>
     </details></article>`;
-  }).join("")}</div>`;
+  };
+  const mine = rows.filter(r => !r.meet), meet = rows.filter(r => r.meet);
+  const group = (title, rs) => `<h3 class="sec-title">${title} <span class="small">${rs.length}종</span></h3><div class="plist">${rs.map(card).join("")}</div>`;
+  return pstate.scope === "all" && mine.length && meet.length
+    ? group("내 게임", mine) + group("모임에서 해본 게임", meet)
+    : `<div class="plist">${rows.map(card).join("")}</div>`;
 }
 
 function photoView() {
-  const all = [...APP.plays].sort(PSORTS.new[1]).flatMap(p => photosOf(p).map(ph => ({ p, ph })));
+  const all = [...scoped()].sort(PSORTS.new[1]).flatMap(p => photosOf(p).map(ph => ({ p, ph })));
   return all.length
     ? `<div class="pgrid">${all.map(({ p, ph }) => `<button type="button" class="pgcell" data-pgo="${esc(p.id)}" aria-label="${esc(p.game)} ${shortDate(p.date)} 기록 보기"><img data-lazyimg="${esc(ph.path)}" alt="" style="${cropStyle(ph.crop)}"></button>`).join("")}</div>`
     : `<p class="none">아직 올린 사진이 없어요.</p>`;
@@ -333,7 +356,7 @@ const rankList = (rows, unit, extraFn) => {
 
 function yearView() {
   const y = String(pstate.year);
-  const ps = pstate.yearAll ? APP.plays : APP.plays.filter(p => p.date?.startsWith(y));
+  const ps = pstate.yearAll ? scoped() : scoped().filter(p => p.date?.startsWith(y));
   const head = `<div class="calhead">
     <div class="mseg">
       <button type="button" data-pymode="year" aria-pressed="${!pstate.yearAll}">연도별</button>
@@ -347,7 +370,7 @@ function yearView() {
   const mins = ps.reduce((a, p) => a + (p.minutes || 0), 0);
   const rated = ps.map(p => p.rating).filter(Boolean);
   const spent = APP.games.flatMap(g => g.orders || []).filter(o => pstate.yearAll ? true : o.date?.startsWith(y));
-  const gameCounts = countBy(ps.map(p => p.game));
+  const gameCounts = countBy(ps.map(p => canonName(p.game)));
   const { h, next } = calcHIndex(gameCounts);
 
   const tiles = [
@@ -374,6 +397,11 @@ function yearView() {
   };
 
   const placesY = countBy(ps.map(p => p.place).filter(Boolean));
+  // 모임 게임 요약: 처음 해본 게임 수, 별점이 가장 높은 모임 게임
+  const meetPs = pstate.scope === "mine" ? [] : ps.filter(isMeet);
+  const meetFirst = new Set(meetPs.filter(isFirstPlay).map(p => nz(p.game))).size;
+  const meetBest = Object.values(meetPs.filter(p => p.rating).reduce((m, p) => ((m[nz(p.game)] ??= { n: p.game, r: [] }).r.push(p.rating), m), {}))
+    .map(x => ({ n: x.n, avg: x.r.reduce((a, b) => a + b, 0) / x.r.length })).sort((a, b) => b.avg - a.avg)[0];
   const best = [...ps].filter(p => p.rating).sort((a, b) => b.rating - a.rating || stamp(b).localeCompare(stamp(a))).slice(0, 4);
 
   return `<div class="ysum">${head}
@@ -381,6 +409,11 @@ function yearView() {
     ${next ? `<p class="small" style="margin:-8px 0 0">💡 H-Index <b>${h}</b> (${h}판 이상 플레이한 게임 ${h}종) · 다음 후보: ${esc(next)}</p>` : ""}
     ${months ? `<section><h3>월별 추이</h3><div class="sbars" role="img" aria-label="${y}년 월별 플레이 횟수">${months.map(([m, c]) => `<div class="sbar" title="${m}월: ${c}판"><i style="height:${c / topMonth * 100}%"></i><span>${m}</span></div>`).join("")}</div></section>` : ""}
     <section><h3>많이 한 게임</h3>${rankList(gameCounts, "판")}</section>
+    ${meetPs.length ? `<section><h3>모임 게임</h3><ul class="ytop meetsum">
+      <li><span>모임에서 한 판</span><b class="nowrap">${meetPs.length}판${pstate.scope === "all" ? ` / 전체 ${ps.length}판` : ""}</b></li>
+      <li><span>모임에서 처음 해본 게임</span><b class="nowrap">${meetFirst}개</b></li>
+      ${meetBest ? `<li><span>가장 좋았던 모임 게임</span><b>${esc(meetBest.n)} <span class="pst">★${Math.round(meetBest.avg * 10) / 10}</span></b></li>` : ""}
+    </ul></section>` : ""}
     ${people.length ? `<section><h3>함께한 사람</h3>${rankList(people, "판", personWinNote)}</section>` : ""}
     ${placesY.length ? `<section><h3>자주 간 장소</h3>${rankList(placesY, "판")}</section>` : ""}
     ${best.length ? `<section><h3>별점 높은 판</h3><ul class="ytop">${best.map(p => `<li><span class="pst">${"★".repeat(p.rating)}</span><b class="yg">${esc(p.game)}</b><span class="small nowrap">${shortDate(p.date)}</span></li>`).join("")}</ul></section>` : ""}
@@ -486,6 +519,17 @@ const renderQuickDays = () => {
   });
 };
 
+const renderOwner = () => {
+  const row = document.getElementById("pf-ownrow");
+  if (!row || !pform) return;
+  const name = document.getElementById("pf-game").value.trim();
+  row.hidden = !name || !isMeetName(name);
+  const cur = document.getElementById("pf-owner").value.trim();
+  const cands = [...new Set([...pform.players.map(p => p.name).filter(n => n !== "나" && n !== BOT), ...remembered("p-owners"), ...APP.plays.map(p => p.owner).filter(Boolean)])].slice(0, 8);
+  document.getElementById("pf-ownq").innerHTML = cands
+    .map(n => `<button type="button" class="chip fchip" data-powner="${esc(n)}" aria-pressed="${n === cur}">${esc(n)}</button>`).join("");
+};
+
 const renderPlaces = () => {
   const cur = document.getElementById("pf-place")?.value.trim();
   const box = document.getElementById("pf-placeq");
@@ -504,7 +548,7 @@ function renderPlayerRows() {
   if (rolesEl) rolesEl.innerHTML = roles.map(r => `<option value="${esc(r)}"></option>`).join("");
 
   const best = n => {
-    const sc = APP.plays.filter(x => x.game === game).map(x => x.players?.find(y => y.name === n)?.score).filter(v => typeof v === "number");
+    const sc = APP.plays.filter(x => nz(x.game) === nz(game)).map(x => x.players?.find(y => y.name === n)?.score).filter(v => typeof v === "number");
     return sc.length ? Math.max(...sc) : null;
   };
 
@@ -528,6 +572,7 @@ function renderPlayerRows() {
     .filter(n => !have.has(n))
     .map(n => `<button type="button" class="chip fchip" data-padd="${esc(n)}">+ ${esc(n)}</button>`)
     .join("");
+  renderOwner();
 }
 
 function renderStars() {
@@ -562,8 +607,9 @@ function renderGameBits() {
   pform.exps = pform.exps.filter(x => exps.includes(x));
   document.getElementById("pf-expsec").hidden = !exps.length;
   document.getElementById("pf-gthumb").innerHTML = imgTag(gameImage(name), "") || `<span class="noimg">${esc(name.slice(0, 1) || "?")}</span>`;
+  renderOwner();
 
-  const ps = APP.plays.filter(p => p.game === name && p.id !== pform.editId);
+  const ps = APP.plays.filter(p => nz(p.game) === nz(name) && p.id !== pform.editId);
   const all = ps.flatMap(p => (p.players || []).map(x => x.score)).filter(v => typeof v === "number");
   const winSc = ps.flatMap(p => {
     const w = winners(p);
@@ -693,6 +739,7 @@ export function openPlayForm(id, presetGame) {
   document.getElementById("pf-oneline").value = p?.oneline ?? "";
   document.getElementById("pf-review").value = p?.review ?? "";
   document.getElementById("pf-place").value = p?.place ?? "";
+  document.getElementById("pf-owner").value = p?.owner ?? "";
   document.getElementById("pf-games").innerHTML = gameNames().map(n => `<option value="${esc(n)}"></option>`).join("");
 
   renderPlaces();
@@ -1232,6 +1279,10 @@ export function initPlaysEvents() {
     if (ed) { setSwiped(null); return openPlayForm(ed.dataset.pedit); }
     const v = e.target.closest("[data-pview]");
     if (v) { pstate.view = v.dataset.pview; store.set("p-view", pstate.view); return renderPlays(); }
+    const sc = e.target.closest("[data-pscope]");
+    if (sc) { pstate.scope = sc.dataset.pscope; store.set("p-scope", pstate.scope); pstate.day = null; return renderPlays(); }
+    const ma = e.target.closest("[data-meetadd]");
+    if (ma) return withToken(() => requestAdd(ma.dataset.meetadd, false));
     const mo = e.target.closest("[data-pmonth]");
     if (mo) {
       const [y, m] = pstate.month.split("-").map(Number);
@@ -1318,6 +1369,12 @@ export function initPlaysEvents() {
         renderTimer();
       }
       return;
+    }
+    const ow = e.target.closest("[data-powner]");
+    if (ow) {
+      const el = document.getElementById("pf-owner");
+      el.value = el.value === ow.dataset.powner ? "" : ow.dataset.powner;
+      return renderOwner();
     }
     const pl = e.target.closest("[data-pplace]");
     if (pl) {
@@ -1417,6 +1474,7 @@ export function initPlaysEvents() {
     }
     if (e.target.id === "pf-game") renderGameBits();
     if (e.target.id === "pf-place") renderPlaces();
+    if (e.target.id === "pf-owner") renderOwner();
     if (e.target.id === "pf-tmin" && pform.usingLiveTimer) {
       const v = Math.max(0, Number(e.target.value) || 0) * 60000, t = tGet();
       tSet(t.start ? { start: Date.now(), acc: v } : { start: null, acc: v });
@@ -1464,12 +1522,14 @@ export function initPlaysEvents() {
     });
     autoSolo();
 
-    const game = document.getElementById("pf-game").value.trim();
+    const game = canonName(document.getElementById("pf-game").value.trim());
     const date = document.getElementById("pf-date").value;
     if (!game || !date) return say("날짜와 게임을 입력해 주세요.");
+    const ownerVal = isMeetName(game) ? document.getElementById("pf-owner").value.trim() || null : null;
+    remember("p-owners", ownerVal);
 
     const old = pform.editId ? APP.plays.find(x => x.id === pform.editId) : null;
-    const matchedGame = APP.games.find(g => g.name_ko === game);
+    const matchedGame = findGameByNameOrId(game);
     const rawMin = document.getElementById("pf-tmin").value.trim();
     const minutes = pform.usingLiveTimer && tElapsed() > 0
       ? Math.max(1, Math.round(tElapsed() / 60000))
@@ -1501,6 +1561,7 @@ export function initPlaysEvents() {
       oneline: document.getElementById("pf-oneline").value.trim() || null,
       review: document.getElementById("pf-review").value.trim() || null,
       place: placeVal,
+      ...(ownerVal || old?.owner ? { owner: ownerVal ?? old.owner } : {}),
       created: old?.created ?? new Date().toISOString(),
       ...(old ? { edited: new Date().toISOString() } : {})
     };

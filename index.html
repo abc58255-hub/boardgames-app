@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="styles.css?v=7">
+<link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
 
@@ -115,6 +115,11 @@
             <div class="mrow mrow-wide">
               <span class="mic" aria-hidden="true">🎭</span>
               <input id="pf-scenario" class="mi" autocomplete="off" aria-label="시나리오 또는 난이도" placeholder="시나리오 · 맵 · 난이도 (선택)">
+            </div>
+            <div id="pf-ownrow" class="mrow mrow-wide" hidden>
+              <span class="mic" aria-hidden="true">🏠</span>
+              <input id="pf-owner" class="mi" autocomplete="off" aria-label="게임 주인" placeholder="모임 게임 · 누구 게임? (선택)">
+              <div id="pf-ownq" class="mchips inline"></div>
             </div>
             <div id="pf-expsec" class="mrow mrow-wide" hidden>
               <span class="mic" aria-hidden="true">🧩</span>

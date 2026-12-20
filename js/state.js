@@ -80,7 +80,7 @@ export const thumb = (g, cls) => {
 export const matchPlay = (p, g) => {
   if (!p || !g) return false;
   if (p.game_id && g.id) return p.game_id === g.id;
-  return p.game === g.name_ko;
+  return nz(p.game) === nz(g.name_ko); // 띄어쓰기가 달라도 같은 게임
 };
 
 export const playsForGame = g =>
