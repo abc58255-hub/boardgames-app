@@ -74,7 +74,8 @@ const scoped = () => pstate.scope === "all" ? APP.plays : APP.plays.filter(p => 
 // 띄어쓰기만 다른 이름은 정리함이나 예전 기록의 표기로 맞춘다
 const canonName = name =>
   APP.games.find(g => nz(g.name_ko) === nz(name))?.name_ko ?? APP.plays.find(p => nz(p.game) === nz(name))?.game ?? name;
-const meetTag = owner => `<span class="mtag">모임${owner ? ` · ${esc(owner)} 게임` : ""}</span>`;
+// 내 게임이 된 뒤에도 남의 게임으로 한 판이면 주인 꼬리표는 남긴다
+const meetTag = (owner, meet = true) => `<span class="mtag">${[meet && "모임", owner && `${esc(owner)} 게임`].filter(Boolean).join(" · ")}</span>`;
 const canWant = name => !findGameByNameOrId(name); // 정리함에 아직 없는 게임만 관심 게임으로 추가
 
 const remembered = k => {
@@ -133,7 +134,7 @@ function playCard(p) {
   const others = ps.filter(x => x.name !== "나" && x.name !== BOT).map(x => x.name);
   const meet = isMeet(p);
   const line = [
-    meet && meetTag(p.owner),
+    (meet || p.owner) && meetTag(p.owner, meet),
     p.rating ? `<span class="pst" aria-label="별점 ${p.rating}점">${"★".repeat(p.rating)}</span>` : "",
     p.place && `📍 ${esc(p.place)}`,
     p.scenario && `🎭 ${esc(p.scenario)}`,
