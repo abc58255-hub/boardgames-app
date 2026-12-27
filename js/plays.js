@@ -129,6 +129,89 @@ const resultTag = p => {
     : m === "solo" ? { t: "솔플", good: null } : null;
 };
 
+// 같은 날 같은 게임 = 한 묶음. 첫 판(대표)이 묶음 전체의 별점·긴 소감을 갖고, 판마다 점수·결과·한 줄 소감
+const setKey = p => `${p.date}|${nz(p.game)}`;
+const roundsOf = (date, game) =>
+  APP.plays.filter(q => q.date === date && nz(q.game) === nz(game)).sort((a, b) => stamp(a).localeCompare(stamp(b)));
+// 이 판이 묶음의 첫 판이 아니면 대표 판을 돌려준다 (selfId: 수정 중인 판, 새 판이면 null)
+const setRepFor = (date, game, selfId) => {
+  const first = roundsOf(date, game).find(q => q.id !== selfId);
+  if (!first) return null;
+  const self = selfId && APP.plays.find(q => q.id === selfId);
+  return self && (self.created ?? "") < (first.created ?? "") ? null : first;
+};
+const groupCards = list => {
+  const m = new Map();
+  for (const p of list) if (!m.has(setKey(p))) m.set(setKey(p), p);
+  return [...m.values()].map(p => {
+    const rs = roundsOf(p.date, p.game);
+    return rs.length > 1 ? setCard(rs) : playCard(p);
+  }).join("");
+};
+
+const roundLine = p => {
+  const ps = p.players || [], w = winners(p);
+  const sc = [...ps].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99) || (b.score ?? -1e9) - (a.score ?? -1e9))
+    .filter(x => typeof x.score === "number" || ps.length > 1)
+    .map(x => `<span class="${w.has(x.name) ? "win" : ""}">${x.name === BOT ? "🤖" : esc(x.name)}${typeof x.score === "number" ? ` ${x.score}` : ""}</span>`);
+  const rt = modeOf(p) === "compete" ? null : resultTag(p);
+  return [rt && `<span class="${rt.good ? "win" : ""}">${esc(rt.t)}</span>`, ...sc].filter(Boolean).join(`<span class="dot">·</span>`);
+};
+
+function setCard(rs) {
+  const rep = rs[0], key = `set:${setKey(rep)}`, meet = isMeet(rep);
+  const wins = {};
+  for (const p of rs) for (const n of winners(p)) wins[n] = (wins[n] || 0) + 1;
+  const winTxt = Object.entries(wins).sort((a, b) => b[1] - a[1]).map(([n, c]) => `${n === BOT ? "🤖" : esc(n)} ${c}승`).join(" · ");
+  const others = [...new Set(rs.flatMap(p => (p.players || []).map(x => x.name)))].filter(n => n !== "나" && n !== BOT);
+  const line = [
+    (meet || rep.owner) && meetTag(rep.owner, meet),
+    rep.rating ? `<span class="pst" aria-label="별점 ${rep.rating}점">${"★".repeat(rep.rating)}</span>` : "",
+    rep.place && `📍 ${esc(rep.place)}`,
+    others.length && `👥 ${others.map(esc).join(", ")}`
+  ].filter(Boolean).join(`<span class="dot">·</span>`);
+  const ph0 = rs.map(p => photosOf(p)[0]).find(Boolean);
+  const thumbHtml = ph0
+    ? `<span class="pthumb pthumbc"><img data-ghimg="${esc(ph0.path)}" alt="" style="${cropStyle(ph0.crop)}"></span>`
+    : imgTag(gameImage(rep.game, rep.game_id), 'class="pthumb"') || `<span class="pthumb noimg">${esc((rep.game || "?").slice(0, 1))}</span>`;
+  const mins = rs.reduce((a, p) => a + (p.minutes || 0), 0);
+  const matchedG = findGameByNameOrId(rep.game, rep.game_id);
+  const open = pstate.open.has(key) || rs.some(p => pstate.open.has(p.id));
+
+  return `<article class="pcard2 pset">
+    <details${open ? " open" : ""} data-pid="${esc(key)}">
+      <summary>
+        ${thumbHtml}
+        <span class="pc-main">
+          <span class="pc-top"><b>${esc(rep.game)}</b><span class="pdate">${shortDate(rep.date)}</span></span>
+          ${line ? `<span class="pc-line">${line}</span>` : ""}
+          ${winTxt ? `<span class="pc-one">${winTxt}</span>` : ""}
+        </span>
+        <span class="pc-side"><span class="pill d-none">${rs.length}판</span>${isFirstPlay(rep) ? `<span class="pill d-done">첫 플레이</span>` : ""}${meet && rep.rating >= 4 && canWant(rep.game) ? `<span class="pill d-buy">사볼까?</span>` : ""}</span>
+      </summary>
+      <div class="pc-more">
+        <ol class="rounds">${rs.map((p, i) => {
+          const del = pstate.del === p.id, ph = photosOf(p);
+          return `<li data-pid="${esc(p.id)}">
+            <div class="rhead"><b class="rno">${i + 1}판</b><span class="rsc">${roundLine(p)}</span>
+              <span class="racts"><button type="button" class="linkbtn" data-pedit="${esc(p.id)}">수정</button><button type="button" class="linkbtn pdel" data-pdel="${esc(p.id)}">${del ? "한 번 더 누르면 삭제" : "삭제"}</button></span></div>
+            ${p.oneline ? `<p class="rone">${esc(p.oneline)}</p>` : ""}
+            ${i && p.review ? `<p class="preview">${esc(p.review)}</p>` : ""}
+            ${i && ph.length ? collage(ph, p.layout, p.id) : ""}
+          </li>`;
+        }).join("")}</ol>
+        ${rep.rating || rep.review ? `<div class="setsum"><h4>오늘 전체 소감 ${rep.rating ? `<span class="pst">${"★".repeat(rep.rating)}</span>` : ""}</h4>${rep.review ? `<p class="preview">${esc(rep.review)}</p>` : ""}</div>` : ""}
+        ${photosOf(rep).length ? collage(photosOf(rep), rep.layout, rep.id) : ""}
+        ${[mins && `⏱ 총 ${mins}분`, rep.expansions?.length && `🧩 ${rep.expansions.map(esc).join(", ")}`].filter(Boolean).length ? `<p class="pmeta">${[mins && `⏱ 총 ${mins}분`, rep.expansions?.length && `🧩 ${rep.expansions.map(esc).join(", ")}`].filter(Boolean).join(`<span class="dot">·</span>`)}</p>` : ""}
+        <div class="pacts">
+          <button type="button" class="linkbtn" data-pround="${esc(rs.at(-1).id)}">+ 한 판 추가</button>
+          ${matchedG ? `<button type="button" class="linkbtn" data-open="${esc(matchedG.id)}">게임 상세</button>` : meet ? `<button type="button" class="linkbtn" data-meetadd="${esc(rep.game)}">관심 게임에 추가</button>` : ""}
+        </div>
+      </div>
+    </details>
+  </article>`;
+}
+
 function playCard(p) {
   const w = winners(p), ph = photosOf(p), m = modeOf(p), ps = p.players || [];
   const others = ps.filter(x => x.name !== "나" && x.name !== BOT).map(x => x.name);
@@ -243,7 +326,7 @@ export function renderPlaysBody() {
   }
   if (pstate.view === "list") {
     el.innerHTML = sorted.length
-      ? `<div class="plist">${sorted.map(playCard).join("")}</div>`
+      ? `<div class="plist">${groupCards(sorted)}</div>`
       : APP.plays.length
         ? `<p class="none">${q ? `'${esc(pstate.q.trim())}'에 맞는 기록이 없어요.` : "이 보기에 맞는 기록이 없어요."}</p>`
         : `<p class="none">아직 기록이 없어요. [+ 플레이 기록하기]로 첫 판을 남겨 보세요.</p>`;
@@ -268,7 +351,7 @@ export function renderPlaysBody() {
   el.innerHTML = `
     <div class="calhead"><button type="button" class="chip" data-pmonth="-1" aria-label="이전 달">‹</button><strong>${y}년 ${m}월</strong><button type="button" class="chip" data-pmonth="1" aria-label="다음 달">›</button><span class="small">${Object.values(byDay).flat().length}판</span></div>
     <div class="calgrid">${["일", "월", "화", "수", "목", "금", "토"].map(w => `<span class="cw">${w}</span>`).join("")}${cells.join("")}</div>
-    ${pstate.day ? `<h3 class="sec-title">${esc(pstate.day)}</h3>${dayList.length ? `<div class="plist">${dayList.map(playCard).join("")}</div>` : `<p class="none">이날 기록이 없어요.</p>`}` : ""}`;
+    ${pstate.day ? `<h3 class="sec-title">${esc(pstate.day)}</h3>${dayList.length ? `<div class="plist">${groupCards(dayList)}</div>` : `<p class="none">이날 기록이 없어요.</p>`}` : ""}`;
   hydratePhotos(el);
 }
 
@@ -513,6 +596,7 @@ const places = () =>
 // Scoped strictly to [data-pfday] inside #pform (never touches calendar [data-pday]!)
 const renderQuickDays = () => {
   const v = document.getElementById("pf-date")?.value;
+  renderSetBits();
   document.querySelectorAll("#pform [data-pfday]").forEach(b => {
     const t = new Date(TODAY + "T00:00:00");
     t.setDate(t.getDate() + Number(b.dataset.pfday));
@@ -596,8 +680,40 @@ function renderMode() {
   renderPlayerRows();
 }
 
+// 묶음의 2판째부터: 별점·긴 소감 칸은 '오늘 전체 소감'(대표 판 것)을 고친다
+function renderSetBits() {
+  if (!pform) return;
+  const game = document.getElementById("pf-game").value.trim(), date = document.getElementById("pf-date").value;
+  const rep = game && date ? setRepFor(date, game, pform.editId) : null;
+  const rs = rep ? roundsOf(date, game).filter(q => q.id !== pform.editId) : [];
+  const self = pform.editId && APP.plays.find(q => q.id === pform.editId);
+  const n = rs.length + 1, no = self ? rs.filter(q => (q.created ?? "") < (self.created ?? "")).length + 1 : n;
+  // 묶음의 첫 판을 고칠 때도 같은 안내 (그 판의 별점·긴 소감이 곧 전체 소감)
+  const all = game && date ? roundsOf(date, game) : [];
+  const lead = !rep && self && all.length > 1 && all[0].id === self.id;
+  const inSet = rep || lead;
+  const lab = document.getElementById("pf-setlab");
+  lab.hidden = !inSet;
+  lab.textContent = inSet ? `오늘 전체 소감 · ${lead ? all.length : n}판 묶음 (아무 판에서 고쳐도 같아요)` : "";
+  document.getElementById("pf-oneline").placeholder = inSet ? "이번 판 한 줄 소감" : "한 줄 소감 (목록과 취향 분석에 반영돼요)";
+  document.getElementById("pf-review").placeholder = inSet ? "오늘 이 게임 전체 소감" : "기억하고 싶은 장면, 전략, 에러플 메모, 아쉬운 점";
+  document.getElementById("pform-title").textContent = inSet ? `${lead ? 1 : no}판째${self ? " 수정" : ""}` : self ? "플레이 수정" : "새로운 플레이";
+  if ((rep?.id ?? null) === pform.repId) return;
+  pform.repId = rep?.id ?? null;
+  const rv = document.getElementById("pf-review");
+  // 직접 고친 내용은 건드리지 않는다
+  if (rv.value !== pform.setPre.review || pform.rating !== pform.setPre.rating) return;
+  const o = pform.own;
+  const next = rep ? { review: [rep.review, o.review].filter(Boolean).join("\n\n"), rating: rep.rating || o.rating || 0 } : { ...o };
+  rv.value = next.review;
+  pform.rating = next.rating;
+  pform.setPre = next;
+  renderStars();
+}
+
 function renderGameBits() {
   const name = document.getElementById("pf-game").value.trim();
+  renderSetBits();
   const rg = document.getElementById("pf-recentgames");
   rg.hidden = !!name;
   rg.innerHTML = recentGames()
@@ -725,8 +841,11 @@ export function openPlayForm(id, presetGame) {
     layout: p?.layout ?? "hero",
     photos: p ? photosOf(p).map(x => ({ ...x })) : [],
     removed: [],
-    usingLiveTimer: liveHasElapsed
+    usingLiveTimer: liveHasElapsed,
+    own: { review: p?.review ?? "", rating: p?.rating ?? 0 },
+    repId: null
   };
+  pform.setPre = pform.own;
 
   document.getElementById("playform").reset();
   document.getElementById("pform-title").textContent = p ? "플레이 수정" : "새로운 플레이";
@@ -852,16 +971,14 @@ function nextRound(e) {
     exps: [...(e.expansions || [])],
     players: e.players.map(x => ({ name: x.name, score: "", role: x.role ?? "" }))
   });
-  const n = APP.plays.filter(x => x.date === e.date && nz(x.game) === nz(e.game)).length + 1;
-  document.getElementById("pform-title").textContent = `${n}판째`;
   renderPlaces();
   renderQuickDays();
   renderMode();
   renderGameBits();
 }
 
-async function savePlay(entry, photos, removed, editId, resetLiveTimer, again = false) {
-  lastSave = [entry, photos, removed, editId, resetLiveTimer, again];
+async function savePlay(entry, photos, removed, editId, resetLiveTimer, again = false, set = null) {
+  lastSave = [entry, photos, removed, editId, resetLiveTimer, again, set];
   const newCount = photos.filter(ph => ph.file).length;
   prog("busy", newCount ? "사진 준비하는 중" : "기록 저장하는 중", 0.08, newCount ? `${newCount}장 압축 중` : "");
 
@@ -891,6 +1008,8 @@ async function savePlay(entry, photos, removed, editId, resetLiveTimer, again = 
     const idx = editId ? playsData.findIndex(x => x.id === editId) : -1;
     if (idx >= 0) playsData[idx] = { ...playsData[idx], ...entry };
     else playsData.push(entry);
+    const setRep = set && playsData.find(x => x.id === set.id);
+    if (setRep) Object.assign(setRep, { rating: set.rating, review: set.review });
 
     commitFiles.push({
       path: "plays.json",
@@ -945,7 +1064,15 @@ async function deletePlay(id) {
     const p = APP.plays.find(x => x.id === id);
     const { data: playsData } = await readRepoJson("plays.json", []);
     const i = playsData.findIndex(x => x.id === id);
-    if (i >= 0) playsData.splice(i, 1);
+    if (i >= 0) {
+      const [gone] = playsData.splice(i, 1);
+      // 묶음의 대표 판을 지우면 전체 소감·별점은 다음 판으로 넘긴다
+      const next = playsData.filter(x => x.date === gone.date && nz(x.game) === nz(gone.game)).sort((a, b) => stamp(a).localeCompare(stamp(b)))[0];
+      if (next && stamp(gone) < stamp(next) && (gone.review || gone.rating)) {
+        next.rating = next.rating || gone.rating || null;
+        next.review = [gone.review, next.review].filter(Boolean).join("\n\n") || null;
+      }
+    }
 
     const files = [
       { path: "plays.json", content: JSON.stringify(playsData, null, 2) + "\n", encoding: "utf-8" },
@@ -1276,6 +1403,9 @@ export function initPlaysEvents() {
       if (APP.drawerOpen) APP.hooks.closeDrawer?.();
       openPlayForm(null, pn.dataset.pnew || undefined);
     }
+    const pr = e.target.closest("[data-pround]");
+    const last = pr && APP.plays.find(p => p.id === pr.dataset.pround);
+    if (last) nextRound(last);
   });
 
   // #plays View Controls
@@ -1599,7 +1729,11 @@ export function initPlaysEvents() {
       } catch {}
     }
 
+    const setRep = setRepFor(date, game, pform.editId);
+    const set = setRep ? { id: setRep.id, rating: entry.rating, review: entry.review } : null;
+    if (set) { entry.rating = null; entry.review = null; }
+
     const { photos, removed, editId, usingLiveTimer } = pform;
-    withToken(() => savePlay(entry, photos, removed, editId, usingLiveTimer, again));
+    withToken(() => savePlay(entry, photos, removed, editId, usingLiveTimer, again, set));
   });
 }

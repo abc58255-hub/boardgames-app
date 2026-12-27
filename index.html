@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="styles.css?v=9">
+<link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
 
@@ -154,8 +154,9 @@
         <div class="pfcol pfcol-b">
           <section class="pfsec pfreview">
             <h3>소감</h3>
-            <div id="pf-stars" class="starpick" role="group" aria-label="별점"></div>
             <input id="pf-oneline" maxlength="60" placeholder="한 줄 소감 (목록과 취향 분석에 반영돼요)" aria-label="한 줄 소감">
+            <h4 id="pf-setlab" class="setlab" hidden></h4>
+            <div id="pf-stars" class="starpick" role="group" aria-label="별점"></div>
             <textarea id="pf-review" rows="5" placeholder="기억하고 싶은 장면, 전략, 에러플 메모, 아쉬운 점" aria-label="긴 소감"></textarea>
           </section>
 
@@ -238,6 +239,6 @@
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=5"></script>
+<script type="module" src="js/app.js?v=6"></script>
 </body>
 </html>
