@@ -730,6 +730,7 @@ export function openPlayForm(id, presetGame) {
 
   document.getElementById("playform").reset();
   document.getElementById("pform-title").textContent = p ? "플레이 수정" : "새로운 플레이";
+  document.getElementById("pf-again").hidden = !!p;
   document.getElementById("pf-date").value = p?.date ?? TODAY;
   document.getElementById("pf-game").value = p?.game ?? presetGame ?? "";
   // Strictly set input value without polluting persistent live timer!
@@ -837,12 +838,30 @@ function prog(state, title, frac, sub) {
   document.getElementById("pfp-bar").style.width = `${Math.round((frac ?? 0) * 100)}%`;
   document.getElementById("pfp-s").textContent = sub ?? "";
   document.getElementById("pfp-acts").hidden = state !== "fail";
-  const saveBtn = document.getElementById("pf-save");
-  if (saveBtn) saveBtn.disabled = state === "busy";
+  for (const b of document.querySelectorAll("#pf-save, #pf-again")) b.disabled = state === "busy";
 }
 
-async function savePlay(entry, photos, removed, editId, resetLiveTimer) {
-  lastSave = [entry, photos, removed, editId, resetLiveTimer];
+// 같은 게임 다음 판: 날짜·사람·장소·확장은 그대로, 점수·결과·소감·사진은 비움
+function nextRound(e) {
+  openPlayForm(null, e.game);
+  document.getElementById("pf-date").value = e.date;
+  document.getElementById("pf-place").value = e.place ?? "";
+  document.getElementById("pf-owner").value = e.owner ?? "";
+  Object.assign(pform, {
+    mode: e.mode,
+    exps: [...(e.expansions || [])],
+    players: e.players.map(x => ({ name: x.name, score: "", role: x.role ?? "" }))
+  });
+  const n = APP.plays.filter(x => x.date === e.date && nz(x.game) === nz(e.game)).length + 1;
+  document.getElementById("pform-title").textContent = `${n}판째`;
+  renderPlaces();
+  renderQuickDays();
+  renderMode();
+  renderGameBits();
+}
+
+async function savePlay(entry, photos, removed, editId, resetLiveTimer, again = false) {
+  lastSave = [entry, photos, removed, editId, resetLiveTimer, again];
   const newCount = photos.filter(ph => ph.file).length;
   prog("busy", newCount ? "사진 준비하는 중" : "기록 저장하는 중", 0.08, newCount ? `${newCount}장 압축 중` : "");
 
@@ -913,7 +932,8 @@ async function savePlay(entry, photos, removed, editId, resetLiveTimer) {
       tSet({ start: null, acc: 0 });
       renderTimer();
     }
-    say(editId ? "플레이 기록을 수정했어요." : "플레이 기록을 저장했어요.");
+    if (again) nextRound(entry);
+    say(again ? "저장했어요. 다음 판 점수만 넣어 주세요." : editId ? "플레이 기록을 수정했어요." : "플레이 기록을 저장했어요.");
   } catch (err) {
     prog("fail", "저장하지 못했어요", 0.4, err.message);
   }
@@ -1514,7 +1534,8 @@ export function initPlaysEvents() {
 
   document.getElementById("playform").addEventListener("submit", e => {
     e.preventDefault();
-    if (e.submitter?.id !== "pf-save") return;
+    if (e.submitter?.id !== "pf-save" && e.submitter?.id !== "pf-again") return;
+    const again = e.submitter.id === "pf-again";
     document.querySelectorAll("#pf-players [data-pscore]").forEach(inp => {
       pform.players[Number(inp.dataset.pscore)].score = inp.value;
     });
@@ -1579,6 +1600,6 @@ export function initPlaysEvents() {
     }
 
     const { photos, removed, editId, usingLiveTimer } = pform;
-    withToken(() => savePlay(entry, photos, removed, editId, usingLiveTimer));
+    withToken(() => savePlay(entry, photos, removed, editId, usingLiveTimer, again));
   });
 }

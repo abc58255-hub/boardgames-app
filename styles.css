@@ -1360,6 +1360,9 @@ details[open] summary { margin-bottom: 10px; }
 .pfbar h2 { margin: 0; text-align: center; font-size: 1.05rem; color: #fff; font-family: var(--f-display); }
 .pfbtn { font: inherit; font-weight: 600; border: 0; border-radius: var(--r-pill); padding: 7px 14px; background: rgb(255 255 255 / .18); color: #fff; cursor: pointer; }
 .pfsave { background: rgb(255 255 255 / .3); }
+.pfagain { font: inherit; font-weight: 600; width: 100%; padding: 11px 14px; border-radius: var(--r-pill); border: 1.5px dashed var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
+.pfagain[hidden] { display: none; }
+.pfagain:disabled { opacity: .5; }
 
 .pform input:not([type=file]), .pform textarea {
   font: inherit;
