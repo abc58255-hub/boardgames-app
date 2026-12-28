@@ -4,7 +4,7 @@
 
 import {
   APP, OWNED, TODAY, store, esc, won, days, say,
-  mergedPlaysForGame, pushOverlay, removeOverlay
+  mergedPlaysForGame, pushOverlay, removeOverlay, nz
 } from "./state.js";
 import { withToken, saveGameChange, requestUpdate, requestPrice } from "./github.js";
 import { shownPrice } from "./money.js";
@@ -313,25 +313,26 @@ const OWN_KEYS = ["keep", "best_with", "rule_tip", "exp_tip"];
 const whoName = p => p === "gemini" ? "Gemini" : "Claude";
 
 function buildTasteContext(excludeId) {
+  // 띄어쓰기만 다른 이름은 같은 게임으로 센다 (맥미니 scripts/taste.jq와 같은 기준)
   const byGame = new Map();
   for (const p of APP.plays) {
-    if (!p.rating) continue;
-    const cur = byGame.get(p.game) || { sum: 0, n: 0 };
-    cur.sum += p.rating;
+    const k = nz(p.game), cur = byGame.get(k) || { name: p.game, sum: 0, r: 0, n: 0 };
     cur.n++;
-    byGame.set(p.game, cur);
+    if (p.rating) { cur.sum += p.rating; cur.r++; }
+    byGame.set(k, cur);
   }
-  const loved = [...byGame.entries()]
-    .map(([name, v]) => ({ name, avg: Math.round(v.sum / v.n * 10) / 10, n: v.n }))
-    .filter(x => x.avg >= 4)
-    .sort((a, b) => b.avg - a.avg || b.n - a.n)
-    .slice(0, 6)
-    .map(x => `${x.name}(★${x.avg})`);
+  const all = [...byGame.values()].map(v => ({ ...v, avg: v.r ? Math.round(v.sum / v.r * 10) / 10 : null }));
+  const fmt = list => list.map(x => `${x.name}(★${x.avg})`).join(", ");
+  const loved = fmt(all.filter(x => x.avg >= 4).sort((a, b) => b.avg - a.avg || b.n - a.n).slice(0, 8));
+  const disliked = fmt(all.filter(x => x.avg != null && x.avg <= 2.5).sort((a, b) => a.avg - b.avg).slice(0, 6));
+  const many = all.filter(x => x.n >= 2).sort((a, b) => b.n - a.n).slice(0, 5).map(x => `${x.name} ${x.n}판`).join(", ");
   const ownedNames = APP.games.filter(g => g.id !== excludeId && g.decision === "보유").slice(0, 22).map(g => g.name_ko);
   return [
     // shortcut: profile.json 내용을 옮겨 적음, profile.json이 바뀌면 여기도 고친다
     "솔로(1인) 위주, 중간~고난도 유로(BGG 웨이트 약 2.8 이상), 한국어 정발판 필수. 수집가라 컴포넌트 품질·디럭스판·킥스타터 한정판·확장 구성에 관심이 많고, 비탈 라세르다 게임은 플레이와 관계없이 모은다.",
-    loved.length ? `내가 높게 평가한 게임: ${loved.join(", ")}` : "",
+    loved && `내가 높게 평가한 게임: ${loved}`,
+    disliked && `나랑 안 맞았던 게임: ${disliked}`,
+    many && `많이 한 게임: ${many}`,
     ownedNames.length ? `내가 가진 게임: ${ownedNames.join(", ")}` : ""
   ].filter(Boolean).join("\n");
 }

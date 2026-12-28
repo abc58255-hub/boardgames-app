@@ -160,13 +160,14 @@ const roundLine = p => {
 
 function setCard(rs) {
   const rep = rs[0], key = `set:${setKey(rep)}`, meet = isMeet(rep);
+  const rating = rs.find(p => p.rating)?.rating; // 묶음 기능 전 기록은 별점이 뒷판에 있을 수 있다
   const wins = {};
   for (const p of rs) for (const n of winners(p)) wins[n] = (wins[n] || 0) + 1;
   const winTxt = Object.entries(wins).sort((a, b) => b[1] - a[1]).map(([n, c]) => `${n === BOT ? "🤖" : esc(n)} ${c}승`).join(" · ");
   const others = [...new Set(rs.flatMap(p => (p.players || []).map(x => x.name)))].filter(n => n !== "나" && n !== BOT);
   const line = [
     (meet || rep.owner) && meetTag(rep.owner, meet),
-    rep.rating ? `<span class="pst" aria-label="별점 ${rep.rating}점">${"★".repeat(rep.rating)}</span>` : "",
+    rating ? `<span class="pst" aria-label="별점 ${rating}점">${"★".repeat(rating)}</span>` : "",
     rep.place && `📍 ${esc(rep.place)}`,
     others.length && `👥 ${others.map(esc).join(", ")}`
   ].filter(Boolean).join(`<span class="dot">·</span>`);
@@ -187,7 +188,7 @@ function setCard(rs) {
           ${line ? `<span class="pc-line">${line}</span>` : ""}
           ${winTxt ? `<span class="pc-one">${winTxt}</span>` : ""}
         </span>
-        <span class="pc-side"><span class="pill d-none">${rs.length}판</span>${isFirstPlay(rep) ? `<span class="pill d-done">첫 플레이</span>` : ""}${meet && rep.rating >= 4 && canWant(rep.game) ? `<span class="pill d-buy">사볼까?</span>` : ""}</span>
+        <span class="pc-side"><span class="pill d-none">${rs.length}판</span>${isFirstPlay(rep) ? `<span class="pill d-done">첫 플레이</span>` : ""}${meet && rating >= 4 && canWant(rep.game) ? `<span class="pill d-buy">사볼까?</span>` : ""}</span>
       </summary>
       <div class="pc-more">
         <ol class="rounds">${rs.map((p, i) => {
@@ -200,7 +201,7 @@ function setCard(rs) {
             ${i && ph.length ? collage(ph, p.layout, p.id) : ""}
           </li>`;
         }).join("")}</ol>
-        ${rep.rating || rep.review ? `<div class="setsum"><h4>오늘 전체 소감 ${rep.rating ? `<span class="pst">${"★".repeat(rep.rating)}</span>` : ""}</h4>${rep.review ? `<p class="preview">${esc(rep.review)}</p>` : ""}</div>` : ""}
+        ${rating || rep.review ? `<div class="setsum"><h4>오늘 전체 소감 ${rating ? `<span class="pst">${"★".repeat(rating)}</span>` : ""}</h4>${rep.review ? `<p class="preview">${esc(rep.review)}</p>` : ""}</div>` : ""}
         ${photosOf(rep).length ? collage(photosOf(rep), rep.layout, rep.id) : ""}
         ${[mins && `⏱ 총 ${mins}분`, rep.expansions?.length && `🧩 ${rep.expansions.map(esc).join(", ")}`].filter(Boolean).length ? `<p class="pmeta">${[mins && `⏱ 총 ${mins}분`, rep.expansions?.length && `🧩 ${rep.expansions.map(esc).join(", ")}`].filter(Boolean).join(`<span class="dot">·</span>`)}</p>` : ""}
         <div class="pacts">
