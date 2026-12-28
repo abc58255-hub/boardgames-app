@@ -325,3 +325,85 @@ export function initOverlayListeners() {
     }
   });
 }
+
+// ---- 별점 (0.5 단위) ----
+export const starHtml = r => r ? `${"★".repeat(Math.floor(r))}${r % 1 ? `<span class="hstar">★</span>` : ""}` : "";
+
+// ---- 플레이 기록으로 본 성향: AI 없이, 게임별 평균 별점을 그 게임의 메커니즘·웨이트·시간에 나눠 담아 평균 ----
+// 같은 메커니즘을 다르게 적은 이름 (띄어쓰기 제거 후 비교)
+const MECH_SAME = { 일꾼배치: "일꾼놓기", 오픈드래프팅: "오픈드래프트", 타일놓기: "타일배치", 행동포인트: "액션포인트", 다양한플레이어능력: "플레이어별특수능력", 가변플레이어능력: "플레이어별특수능력", 가변셋업: "변화하는게임세팅" };
+const MECH_SKIP = new Set(["솔로", "솔로게임"]); // 혼자/여럿이는 따로 본다
+const avgOf = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length * 10) / 10 : null;
+const gameOfPlay = p => APP.games.find(g => g.id === p.game_id) || APP.games.find(g => nz(g.name_ko) === nz(p.game));
+const timeBand = t => {
+  const ns = String(t ?? "").match(/\d+/g)?.map(Number);
+  if (!ns?.length) return null;
+  const m = ns.reduce((a, b) => a + b, 0) / ns.length;
+  return m <= 45 ? [1, "45분 이하"] : m <= 90 ? [2, "1시간 반 이하"] : m <= 150 ? [3, "2시간 반 이하"] : [4, "그보다 김"];
+};
+const weightBand = w => w == null ? null : w < 2.5 ? [1, "가벼움 (2.5 미만)"] : w < 3.5 ? [2, "중간 (2.5~3.5)"] : [3, "무거움 (3.5 이상)"];
+
+export function tasteProfile(excludeId) {
+  const byGame = new Map();
+  for (const p of APP.plays) {
+    const g = gameOfPlay(p);
+    if (excludeId && g?.id === excludeId) continue;
+    const k = g?.id ?? nz(p.game);
+    const cur = byGame.get(k) ?? { name: g?.name_ko ?? p.game, g, r: [], n: 0, solo: [], multi: [] };
+    cur.n++;
+    if (p.rating) {
+      cur.r.push(p.rating);
+      (modeOf(p) === "solo" ? cur.solo : cur.multi).push(p.rating);
+    }
+    byGame.set(k, cur);
+  }
+  const all = [...byGame.values()].map(x => ({ ...x, avg: avgOf(x.r) }));
+  const rated = all.filter(x => x.avg != null);
+  const bucket = keysOf => {
+    const m = new Map();
+    for (const x of rated) for (const [k, label] of keysOf(x)) {
+      const b = m.get(k) ?? { k, label, r: [], names: [] };
+      b.r.push(x.avg);
+      b.names.push(x.name);
+      m.set(k, b);
+    }
+    return [...m.values()].map(b => ({ ...b, avg: avgOf(b.r), n: b.r.length }));
+  };
+  const mechs = bucket(x => [...new Map((x.g?.basic?.mechanics || []).map(m => {
+    const k = MECH_SAME[nz(m)] ?? nz(m);
+    return [k, m];
+  })).entries()].filter(([k]) => !MECH_SKIP.has(k))).filter(b => b.n >= 2).sort((a, b) => b.avg - a.avg || b.n - a.n);
+  const byBand = f => bucket(x => { const v = f(x.g?.basic); return v ? [v] : []; }).sort((a, b) => a.k - b.k);
+  return {
+    games: rated.length,
+    avg: avgOf(rated.map(x => x.avg)),
+    liked: mechs.filter(b => b.avg >= 4).slice(0, 5),
+    disliked: mechs.filter(b => b.avg <= 3).reverse().slice(0, 4),
+    weight: byBand(b => weightBand(b?.weight)),
+    time: byBand(b => timeBand(b?.time_min)),
+    solo: { avg: avgOf(rated.flatMap(x => x.solo)), n: rated.flatMap(x => x.solo).length },
+    multi: { avg: avgOf(rated.flatMap(x => x.multi)), n: rated.flatMap(x => x.multi).length },
+    loved: rated.filter(x => x.avg >= 4).sort((a, b) => b.avg - a.avg || b.n - a.n).slice(0, 8),
+    hated: rated.filter(x => x.avg <= 2.5).sort((a, b) => a.avg - b.avg).slice(0, 6),
+    many: all.filter(x => x.n >= 2).sort((a, b) => b.n - a.n).slice(0, 5)
+  };
+}
+
+// AI 질문에 넣는 글 (페이지 붙여 넣기 질문과 맥미니 taste.txt가 같은 글을 쓴다)
+export function tasteText(excludeId) {
+  const t = tasteProfile(excludeId);
+  if (!t.games) return "";
+  const st = b => `${b.label} ★${b.avg}(${b.n}개)`;
+  const gm = x => `${x.name}(★${x.avg})`;
+  return [
+    `[플레이 기록으로 본 성향] 내가 별점을 준 게임 ${t.games}개로 계산한 값이다 (평균 ★${t.avg}). 게임 수가 적은 항목은 참고만 한다.`,
+    t.liked.length && `잘 맞는 메커니즘: ${t.liked.map(st).join(", ")}`,
+    t.disliked.length && `안 맞는 메커니즘: ${t.disliked.map(st).join(", ")}`,
+    t.weight.length && `웨이트별: ${t.weight.map(st).join(", ")}`,
+    t.time.length && `게임 시간별: ${t.time.map(st).join(", ")}`,
+    (t.solo.n || t.multi.n) && `혼자 할 때 ★${t.solo.avg ?? "-"}(${t.solo.n}판), 여럿이 할 때 ★${t.multi.avg ?? "-"}(${t.multi.n}판)`,
+    t.loved.length && `높게 준 게임: ${t.loved.map(gm).join(", ")}`,
+    t.hated.length && `안 맞았던 게임: ${t.hated.map(gm).join(", ")}`,
+    t.many.length && `많이 한 게임: ${t.many.map(x => `${x.name} ${x.n}판`).join(", ")}`
+  ].filter(Boolean).join("\n");
+}

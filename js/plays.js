@@ -4,7 +4,7 @@
 
 import {
   APP, BOT, TODAY, DOW, store, esc, won, shortDate, say, nz,
-  matchPlay, modeOf, winners, pushOverlay, removeOverlay
+  matchPlay, modeOf, winners, pushOverlay, removeOverlay, starHtml, tasteProfile, tasteText
 } from "./state.js";
 import {
   withToken, commitAtomic, readRepoJson, persistLocalSnapshot,
@@ -167,7 +167,7 @@ function setCard(rs) {
   const others = [...new Set(rs.flatMap(p => (p.players || []).map(x => x.name)))].filter(n => n !== "나" && n !== BOT);
   const line = [
     (meet || rep.owner) && meetTag(rep.owner, meet),
-    rating ? `<span class="pst" aria-label="별점 ${rating}점">${"★".repeat(rating)}</span>` : "",
+    rating ? `<span class="pst" aria-label="별점 ${rating}점">${starHtml(rating)}</span>` : "",
     rep.place && `📍 ${esc(rep.place)}`,
     others.length && `👥 ${others.map(esc).join(", ")}`
   ].filter(Boolean).join(`<span class="dot">·</span>`);
@@ -201,7 +201,7 @@ function setCard(rs) {
             ${i && ph.length ? collage(ph, p.layout, p.id) : ""}
           </li>`;
         }).join("")}</ol>
-        ${rating || rep.review ? `<div class="setsum"><h4>오늘 전체 소감 ${rating ? `<span class="pst">${"★".repeat(rating)}</span>` : ""}</h4>${rep.review ? `<p class="preview">${esc(rep.review)}</p>` : ""}</div>` : ""}
+        ${rating || rep.review ? `<div class="setsum"><h4>오늘 전체 소감 ${rating ? `<span class="pst">${starHtml(rating)}</span>` : ""}</h4>${rep.review ? `<p class="preview">${esc(rep.review)}</p>` : ""}</div>` : ""}
         ${photosOf(rep).length ? collage(photosOf(rep), rep.layout, rep.id) : ""}
         ${[mins && `⏱ 총 ${mins}분`, rep.expansions?.length && `🧩 ${rep.expansions.map(esc).join(", ")}`].filter(Boolean).length ? `<p class="pmeta">${[mins && `⏱ 총 ${mins}분`, rep.expansions?.length && `🧩 ${rep.expansions.map(esc).join(", ")}`].filter(Boolean).join(`<span class="dot">·</span>`)}</p>` : ""}
         <div class="pacts">
@@ -219,7 +219,7 @@ function playCard(p) {
   const meet = isMeet(p);
   const line = [
     (meet || p.owner) && meetTag(p.owner, meet),
-    p.rating ? `<span class="pst" aria-label="별점 ${p.rating}점">${"★".repeat(p.rating)}</span>` : "",
+    p.rating ? `<span class="pst" aria-label="별점 ${p.rating}점">${starHtml(p.rating)}</span>` : "",
     p.place && `📍 ${esc(p.place)}`,
     p.scenario && `🎭 ${esc(p.scenario)}`,
     others.length && `👥 ${others.map(esc).join(", ")}`
@@ -283,7 +283,7 @@ export function renderPlays() {
     <div class="ctools">
       <button type="button" class="chip primary" data-pnew>+ 플레이 기록하기</button>
       <button type="button" id="p-timerbar" class="chip tbar" data-pnew hidden>⏱ <span class="tlive">0:00</span> 진행 중 · 기록하기</button>
-      <div class="seg pviews" role="group" aria-label="보기 방식">${[["list", "목록"], ["cal", "달력"], ["game", "게임별"], ["photo", "사진"], ["year", "결산"]].map(([v, t]) => `<button type="button" class="chip" data-pview="${v}" aria-pressed="${pstate.view === v}">${t}</button>`).join("")}</div>
+      <div class="seg pviews" role="group" aria-label="보기 방식">${[["list", "목록"], ["cal", "달력"], ["game", "게임별"], ["photo", "사진"], ["year", "결산"], ["taste", "성향"]].map(([v, t]) => `<button type="button" class="chip" data-pview="${v}" aria-pressed="${pstate.view === v}">${t}</button>`).join("")}</div>
       ${pstate.scope !== "all" || APP.plays.some(isMeet) ? `<div class="seg pviews" role="group" aria-label="어떤 게임">${PSCOPES.map(([v, t]) => `<button type="button" class="chip" data-pscope="${v}" aria-pressed="${pstate.scope === v}">${t}</button>`).join("")}</div>` : ""}
       ${pstate.view === "list" ? `<select class="psort" data-psort aria-label="정렬">${Object.entries(PSORTS).map(([k, [t]]) => `<option value="${k}"${pstate.sort === k ? " selected" : ""}>${t}</option>`).join("")}</select><input id="p-q" class="pq" type="search" placeholder="게임·사람·장소·시나리오·소감 검색" value="${esc(pstate.q)}" aria-label="기록 검색">` : ""}
       <span class="small">총 ${APP.plays.length}회 · 이번 달 ${monthCount}회</span>
@@ -323,6 +323,10 @@ export function renderPlaysBody() {
   }
   if (pstate.view === "year") {
     el.innerHTML = yearView();
+    return;
+  }
+  if (pstate.view === "taste") {
+    el.innerHTML = tasteView();
     return;
   }
   if (pstate.view === "list") {
@@ -439,6 +443,28 @@ const rankList = (rows, unit, extraFn) => {
   return `<ol class="rk">${rows.slice(0, 6).map(([k, c]) => `<li><span class="rn">${esc(k)}</span><span class="rb"><i style="width:${c / top * 100}%"></i></span><span class="rc">${c}${unit}${extraFn ? extraFn(k, c) : ""}</span></li>`).join("")}</ol>`;
 };
 
+function tasteView() {
+  const t = tasteProfile();
+  if (!t.games) return `<p class="none">별점을 남긴 기록이 생기면 내 성향을 계산해 드려요.</p>`;
+  const row = b => `<li><span class="yg">${esc(b.label ?? b.name)}</span><span class="tbar" aria-hidden="true"><i style="width:${b.avg / 5 * 100}%"></i></span><b class="nowrap">★${b.avg}</b><span class="small nowrap">${b.n}${b.label ? "개" : "판"}</span></li>`;
+  const sec = (title, list, note) => list.length ? `<section><h3>${title}</h3>${note ? `<p class="small">${note}</p>` : ""}<ul class="ytop taste">${list.map(row).join("")}</ul></section>` : "";
+  const modes = [t.solo.n && { label: "혼자", avg: t.solo.avg, n: t.solo.n }, t.multi.n && { label: "여럿이", avg: t.multi.avg, n: t.multi.n }].filter(Boolean);
+  return `<div class="ysum">
+    <div class="stiles">
+      <div class="stile"><span class="k">별점 준 게임</span><b>${t.games}개</b></div>
+      <div class="stile"><span class="k">평균 별점</span><b>★${t.avg}</b></div>
+    </div>
+    <p class="small" style="margin:-6px 0 0">게임마다 내 평균 별점을 그 게임의 메커니즘·웨이트·시간에 나눠 담아 계산해요. AI가 새 게임을 평가할 때 이 내용을 같이 봐요.${t.games < 8 ? " 아직 게임 수가 적어서 참고 정도예요." : ""}</p>
+    ${sec("잘 맞는 메커니즘", t.liked, "2개 이상 게임에 나온 메커니즘 중 평균 ★4 이상")}
+    ${sec("안 맞는 메커니즘", t.disliked, "평균 ★3 이하")}
+    ${!t.liked.length && !t.disliked.length ? `<section><h3>메커니즘</h3><p class="small">같은 메커니즘이 나온 게임이 2개 이상 쌓이면 보여요.</p></section>` : ""}
+    ${sec("웨이트별", t.weight)}
+    ${sec("게임 시간별", t.time)}
+    ${modes.length ? `<section><h3>혼자 vs 여럿이</h3><ul class="ytop taste">${modes.map(m => `<li><span class="yg">${m.label}</span><span class="tbar" aria-hidden="true"><i style="width:${(m.avg ?? 0) / 5 * 100}%"></i></span><b class="nowrap">★${m.avg ?? "-"}</b><span class="small nowrap">${m.n}판</span></li>`).join("")}</ul></section>` : ""}
+    <details class="tsrc"><summary>AI에게 이렇게 전달돼요</summary><pre>${esc(tasteText())}</pre></details>
+  </div>`;
+}
+
 function yearView() {
   const y = String(pstate.year);
   const ps = pstate.yearAll ? scoped() : scoped().filter(p => p.date?.startsWith(y));
@@ -501,7 +527,7 @@ function yearView() {
     </ul></section>` : ""}
     ${people.length ? `<section><h3>함께한 사람</h3>${rankList(people, "판", personWinNote)}</section>` : ""}
     ${placesY.length ? `<section><h3>자주 간 장소</h3>${rankList(placesY, "판")}</section>` : ""}
-    ${best.length ? `<section><h3>별점 높은 판</h3><ul class="ytop">${best.map(p => `<li><span class="pst">${"★".repeat(p.rating)}</span><b class="yg">${esc(p.game)}</b><span class="small nowrap">${shortDate(p.date)}</span></li>`).join("")}</ul></section>` : ""}
+    ${best.length ? `<section><h3>별점 높은 판</h3><ul class="ytop">${best.map(p => `<li><span class="pst">${starHtml(p.rating)}</span><b class="yg">${esc(p.game)}</b><span class="small nowrap">${shortDate(p.date)}</span></li>`).join("")}</ul></section>` : ""}
   </div>`;
 }
 
@@ -663,8 +689,8 @@ function renderPlayerRows() {
 
 function renderStars() {
   document.getElementById("pf-stars").innerHTML = [1, 2, 3, 4, 5]
-    .map(n => `<button type="button" class="star${n <= pform.rating ? " on" : ""}" data-star="${n}" aria-label="별점 ${n}점" aria-pressed="${n === pform.rating}">★</button>`)
-    .join("");
+    .map(n => `<button type="button" class="star${n <= pform.rating ? " on" : n - 0.5 === pform.rating ? " half" : ""}" data-star="${n}" aria-label="별점 ${n}점" aria-pressed="${n === pform.rating}">★</button>`)
+    .join("") + `<span class="starval">${pform.rating ? `${pform.rating}점` : "별 왼쪽을 누르면 0.5점"}</span>`;
 }
 
 function renderResult() {
@@ -978,6 +1004,15 @@ function nextRound(e) {
   renderGameBits();
 }
 
+// 맥미니가 AI 질문에 붙이는 성향 글. 기록을 저장할 때마다 같은 커밋으로 새로 쓴다
+// shortcut: 게임 정보(메커니즘 등)만 바뀌면 다음 기록 저장 때 반영된다
+function tasteFile(playsData) {
+  const keep = APP.plays;
+  APP.plays = playsData;
+  try { return { path: "taste.txt", content: tasteText() + "\n", encoding: "utf-8" }; }
+  finally { APP.plays = keep; }
+}
+
 async function savePlay(entry, photos, removed, editId, resetLiveTimer, again = false, set = null) {
   lastSave = [entry, photos, removed, editId, resetLiveTimer, again, set];
   const newCount = photos.filter(ph => ph.file).length;
@@ -1016,7 +1051,7 @@ async function savePlay(entry, photos, removed, editId, resetLiveTimer, again = 
       path: "plays.json",
       content: JSON.stringify(playsData, null, 2) + "\n",
       encoding: "utf-8"
-    });
+    }, tasteFile(playsData));
     for (const delPath of removed) {
       commitFiles.push({ path: delPath, delete: true });
     }
@@ -1077,6 +1112,7 @@ async function deletePlay(id) {
 
     const files = [
       { path: "plays.json", content: JSON.stringify(playsData, null, 2) + "\n", encoding: "utf-8" },
+      tasteFile(playsData),
       ...(p ? photosOf(p).map(ph => ({ path: ph.path, delete: true })) : [])
     ];
     await commitAtomic(files, `플레이 기록 삭제: ${p?.game ?? id}`);
@@ -1500,7 +1536,13 @@ export function initPlaysEvents() {
     const rm = e.target.closest("[data-prem]");
     if (rm) { pform.players.splice(Number(rm.dataset.prem), 1); return renderPlayerRows(); }
     const st = e.target.closest("[data-star]");
-    if (st) { const n = Number(st.dataset.star); pform.rating = pform.rating === n ? 0 : n; return renderStars(); }
+    if (st) {
+      // 별의 왼쪽 절반을 누르면 0.5점 (키보드로 누르면 clientX가 0이라 정수)
+      const n = Number(st.dataset.star), box = st.getBoundingClientRect();
+      const v = e.clientX && e.clientX < box.left + box.width / 2 ? n - 0.5 : n;
+      pform.rating = pform.rating === v ? 0 : v;
+      return renderStars();
+    }
     const gm = e.target.closest("[data-pgame]");
     if (gm) { document.getElementById("pf-game").value = gm.dataset.pgame; return renderGameBits(); }
     const dy = e.target.closest("[data-pfday]");

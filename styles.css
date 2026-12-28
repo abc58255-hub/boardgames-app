@@ -1613,3 +1613,25 @@ button.cell { padding: 0; border: 0; cursor: zoom-in; display: block; }
   .otable .m-pkg { grid-area: pkg; }
   .otable .m-date, .otable .m-type, .otable .m-del, .otable .m-pkg { font-size: .84rem; color: var(--muted); }
 }
+
+/* 0.5점 별: 왼쪽 절반만 칠한다 */
+.hstar, .star.half { background: linear-gradient(90deg, var(--accent) 50%, var(--line) 50%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.starpick { align-items: center; }
+.starval { margin-left: 8px; font-size: .8rem; color: var(--muted); }
+
+/* 성향 */
+.ytop.taste li { align-items: center; }
+.ytop.taste .yg { flex: 1 1 0; }
+.tbar { flex: 0 0 34%; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.tbar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.ytop.taste b { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+.ytop.taste .small { min-width: 2.6em; text-align: right; }
+.tsrc summary { cursor: pointer; font-size: .86rem; color: var(--muted); }
+.tsrc pre { white-space: pre-wrap; font: inherit; font-size: .82rem; line-height: 1.6; background: var(--paper); border-radius: var(--r-sm); padding: 10px 12px; margin: 8px 0 0; }
+
+/* 폰: 빠르게 두 번 눌러도 화면이 확대되지 않게, 입력칸을 눌러도 확대되지 않게(16px 미만이면 iOS가 확대) */
+button, a, input, select, textarea, label { touch-action: manipulation; }
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: max(16px, 1em) !important; }
+  .mchip[data-pfmin] { padding: 8px 13px; }
+}
