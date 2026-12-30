@@ -8,7 +8,7 @@ import {
 } from "./state.js";
 import {
   getToken, setToken, adoptOldToken, setPendingAction,
-  initTokenForm, ghRaw, persistLocalSnapshot, watchReqs
+  initTokenForm, ghRaw, persistLocalSnapshot, watchReqs, photoURL
 } from "./github.js";
 import { initAiEvents } from "./ai.js";
 import {
@@ -244,19 +244,19 @@ initMoneyEvents();
 initHeaderAndPullToRefresh();
 
 window.addEventListener("hashchange", route);
-// 보드라이프 사진이 가끔 못 불러와지면 한 번 다시 시도하고, 그래도 안 되면 글자 칸으로 바꾼다
-document.addEventListener("error", e => {
-  const img = e.target;
-  if (img.tagName !== "IMG" || !img.src.startsWith("https://") || img.dataset.ghimg !== undefined) return;
-  if (!img.dataset.retry) {
-    img.dataset.retry = "1";
-    const src = img.src;
-    setTimeout(() => { img.src = src + (src.includes("?") ? "&" : "?") + "r=1"; }, 1500);
-    return;
-  }
+// 보드라이프 사진이 막히면 맥미니가 받아 둔 사본(box/<id>.jpg)으로, 그것도 없으면 글자 칸으로 바꾼다
+const noImg = img => {
   const s = document.createElement("span");
   s.className = `${img.className} noimg`;
   s.textContent = (img.closest("[data-open]")?.querySelector(".cname")?.textContent || "?").slice(0, 1);
   img.replaceWith(s);
+};
+document.addEventListener("error", e => {
+  const img = e.target;
+  if (img.tagName !== "IMG" || img.dataset.ghimg !== undefined) return;
+  const g = !img.dataset.box && APP.games.find(x => x.image && x.image === img.getAttribute("src"));
+  if (!g) return noImg(img);
+  img.dataset.box = "1";
+  photoURL(`box/${g.id}.jpg`).then(u => u ? (img.src = u) : noImg(img));
 }, true);
 loadAll(false);
