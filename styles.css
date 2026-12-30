@@ -625,7 +625,7 @@ button.ccard:hover .cimgwrap { box-shadow: var(--shadow-sm); transform: translat
   white-space: nowrap;
 }
 .xbadge small { font-size: .62rem; opacity: .88; margin-left: 1px; }
-.cthumbwrap { flex: none; width: auto; aspect-ratio: auto; background: none; border: 0; overflow: visible; }
+.cthumbwrap { flex: none; width: 46px; height: 46px; aspect-ratio: auto; background: none; border: 0; overflow: visible; }
 .cthumbwrap .xbadge { right: -6px; top: -6px; font-size: .6rem; padding: 0 5px; }
 
 /* Add Game Row & Pending Requests */

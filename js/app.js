@@ -244,4 +244,19 @@ initMoneyEvents();
 initHeaderAndPullToRefresh();
 
 window.addEventListener("hashchange", route);
+// 보드라이프 사진이 가끔 못 불러와지면 한 번 다시 시도하고, 그래도 안 되면 글자 칸으로 바꾼다
+document.addEventListener("error", e => {
+  const img = e.target;
+  if (img.tagName !== "IMG" || !img.src.startsWith("https://") || img.dataset.ghimg !== undefined) return;
+  if (!img.dataset.retry) {
+    img.dataset.retry = "1";
+    const src = img.src;
+    setTimeout(() => { img.src = src + (src.includes("?") ? "&" : "?") + "r=1"; }, 1500);
+    return;
+  }
+  const s = document.createElement("span");
+  s.className = `${img.className} noimg`;
+  s.textContent = (img.closest("[data-open]")?.querySelector(".cname")?.textContent || "?").slice(0, 1);
+  img.replaceWith(s);
+}, true);
 loadAll(false);
