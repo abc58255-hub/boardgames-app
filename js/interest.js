@@ -3,7 +3,7 @@
 // ==========================================================================
 
 import {
-  APP, DECISIONS, OWNED, DCLASS, TODAY, store, esc, won, days, pill, nz, say,
+  APP, DECISIONS, OWNED, DCLASS, PLAYED, TODAY, store, esc, won, days, pill, nz, say,
   collOf, imgOf, thumb, mergedPlaysForGame, modeOf, winners,
   supportsPlayers, isBestPlayers, parseMaxMinutes, pushOverlay, removeOverlay
 } from "./state.js";
@@ -264,6 +264,7 @@ function groupKeys(g, by) {
 const ostateGroup = () => store.get(APP.iscope === "owned" ? "o-group" : "i-group", "none");
 
 const inScope = g => {
+  if (g.decision === PLAYED) return false;
   if (ostateGroup() === "rec") return g.decision !== "방출";
   if (APP.iscope === "owned") return g.decision === "보유" || (ostateGroup() === "none" && g.decision === "방출");
   if (g.decision === "방출") return false;
@@ -650,7 +651,7 @@ function ordersSectionHtml(g) {
 }
 
 export function detailHtml(g) {
-  const own = g.decision === "보유";
+  const own = g.decision === "보유" || g.decision === PLAYED;
   const b = g.basic || {};
   const s = g.solo || {};
   const facts = [
@@ -685,6 +686,7 @@ export function detailHtml(g) {
     })()}</p>${priceHist(g)}`}
     ${(b.mechanics || []).length ? `<div class="tags">${b.mechanics.map(m => `<span class="tag">${esc(m)}</span>`).join("")}</div>` : ""}
     ${ownedLine(g) ? `<p class="small owned-line">${esc(ownedLine(g))}</p>` : ""}
+    ${g.decision === PLAYED ? `<p class="small owned-line">모임에서 해본 게임이라 기본 정보만 있어요. 분류를 관심(미분류)으로 바꾸고 정보 업데이트를 누르면 구매 판단까지 조사해요.</p>` : ""}
     ${decisionBar(g)}
   </header>
 

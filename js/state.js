@@ -6,7 +6,7 @@ export const REPO = "abc58255-hub/boardgames";
 export const TODAY = new Date().toLocaleDateString("sv-SE"); // YYYY-MM-DD (local)
 export const BOT = "오토마";
 
-export const DECISIONS = ["미분류", "구매예정", "구매완료", "보류", "보유", "방출", "미구매"];
+export const DECISIONS = ["미분류", "구매예정", "구매완료", "보류", "보유", "방출", "미구매", "해본 게임"];
 export const OWNED = ["보유", "구매완료"];
 export const DCLASS = {
   "구매예정": "d-buy",
@@ -16,6 +16,8 @@ export const DCLASS = {
   "보유": "d-own",
   "방출": "d-sold"
 };
+// 모임에서 해보기만 한 게임: 기본 정보만 있고 관심·보유 목록에는 안 나온다
+export const PLAYED = "해본 게임";
 export const DOW = "일월화수목금토";
 
 export const APP = {

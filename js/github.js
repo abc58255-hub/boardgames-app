@@ -384,7 +384,7 @@ export function pendingHtml() {
   if (!list.length) return "";
   return `<section class="stage stage-adding"><h2 class="stage-h"><span class="stage-t">조사 중</span><span class="small">${list.length}개</span></h2><div class="clist">${list.map(r => {
     const fail = r.status === "실패", busy = r.status === "조사 중";
-    const what = r.type === "price" ? "가격 확인" : r.type === "update" ? "정보 업데이트" : r.owned ? "보유로 추가" : "추가";
+    const what = r.type === "price" ? "가격 확인" : r.type === "update" ? "정보 업데이트" : r.type === "played" ? "해본 게임 정보" : r.owned ? "보유로 추가" : "추가";
     const line = fail
       ? `실패 · ${r.note ?? ""}`
       : busy
@@ -403,18 +403,18 @@ async function editRequests(mutate, message) {
   persistLocalSnapshot();
 }
 
-async function sendRequest(req, dupe, okMsg) {
-  say("요청 보내는 중…");
+async function sendRequest(req, dupe, okMsg) { // okMsg가 없으면 조용히 보낸다
+  if (okMsg) say("요청 보내는 중…");
   try {
     await editRequests(d => {
       if (d.some(x => x.status !== "완료" && x.status !== "실패" && dupe(x))) return "이미 요청해 둔 게임이에요.";
       d.push(req);
     }, `요청: ${req.type} ${req.name ?? req.game_id}`);
     APP.hooks.route();
-    say(okMsg);
+    if (okMsg) say(okMsg);
     watchReqs();
   } catch (err) {
-    say(err.message);
+    if (okMsg) say(err.message);
   }
 }
 
@@ -441,6 +441,11 @@ export async function pollReqs() {
       const g = await ghRaw("games.json");
       if (g.ok) APP.games = await g.json();
     }
+    if (ended.some(x => x.status === "완료" && x.type === "played")) { // 기록의 게임 이름이 정식 이름으로 바뀌었을 수 있다
+      const p = await ghRaw("plays.json");
+      if (p.ok) APP.plays = await p.json();
+      if (!document.getElementById("plays").hidden) APP.hooks.route();
+    }
     persistLocalSnapshot();
     if (!document.getElementById("interest").hidden) APP.hooks.renderInterestBody();
     if (APP.drawerOpen && ended.some(x => x.status === "완료" && x.game_id === APP.selected)) {
@@ -449,8 +454,9 @@ export async function pollReqs() {
     for (const x of ended) {
       const n = reqName(x);
       const gname = APP.games.find(g => g.id === x.game_id)?.name_ko ?? n;
-      if (x.status === "실패") say(`'${n}' ${x.type === "price" ? "가격 확인" : x.type === "update" ? "정보 업데이트" : "추가"} 실패: ${x.note ?? ""}`);
+      if (x.status === "실패") say(`'${n}' ${x.type === "price" ? "가격 확인" : x.type === "update" ? "정보 업데이트" : x.type === "played" ? "해본 게임 정보" : "추가"} 실패: ${x.note ?? ""}`);
       else if (x.type === "price") say(`'${gname}' 가격 확인: ${x.note ?? ""}`, x.game_id);
+      else if (x.type === "played") say(`'${gname}' 기본 정보를 채웠어요. 성향 분석에도 들어가요.`, x.game_id);
       else if (x.type === "update") say(`'${gname}' 정보 업데이트 완료: ${x.note ?? ""}`, x.game_id);
       else say(x.note === "이미 있음" ? `'${gname}'은 이미 정리함에 있어요.` : `'${gname}' 추가됐어요.`, x.game_id);
     }
@@ -481,6 +487,11 @@ export function requestUpdate(id, auto = false) {
     x => x.type === "update" && x.game_id === id,
     `${auto ? "자동 업데이트(Claude + 제미나이)" : "정보 업데이트(Claude만)"}를 요청했어요. 끝나면 알려드릴게요 (약 5~10분).`
   );
+}
+
+// 플레이 기록에만 있는 게임: 이름·사진·인원·시간·웨이트·메커니즘만 채운 "해본 게임" 카드 (제미나이·구매 판단 없음)
+export function requestPlayed(name) {
+  return sendRequest(newReq({ type: "played", name, gemini: false }), x => x.type === "played" && nz(x.name) === nz(name), null);
 }
 
 export function requestPrice(id) {

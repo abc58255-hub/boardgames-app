@@ -3,12 +3,12 @@
 // ==========================================================================
 
 import {
-  APP, BOT, TODAY, DOW, store, esc, won, shortDate, say, nz,
+  APP, BOT, PLAYED, TODAY, DOW, store, esc, won, shortDate, say, nz,
   matchPlay, modeOf, winners, pushOverlay, removeOverlay, starHtml, tasteProfile, tasteText
 } from "./state.js";
 import {
   withToken, commitAtomic, readRepoJson, persistLocalSnapshot,
-  photoURL, evictPhotoCache, hydratePhotos, requestAdd
+  photoURL, evictPhotoCache, hydratePhotos, requestAdd, requestPlayed
 } from "./github.js";
 import { sumPaid } from "./money.js";
 import { playStatsFor } from "./interest.js";
@@ -76,7 +76,7 @@ const canonName = name =>
   APP.games.find(g => nz(g.name_ko) === nz(name))?.name_ko ?? APP.plays.find(p => nz(p.game) === nz(name))?.game ?? name;
 // 내 게임이 된 뒤에도 남의 게임으로 한 판이면 주인 꼬리표는 남긴다
 const meetTag = (owner, meet = true) => `<span class="mtag">${[meet && "모임", owner && `${esc(owner)} 게임`].filter(Boolean).join(" · ")}</span>`;
-const canWant = name => !findGameByNameOrId(name); // 정리함에 아직 없는 게임만 관심 게임으로 추가
+const canWant = name => { const g = findGameByNameOrId(name); return !g || g.decision === PLAYED; }; // 아직 관심·보유가 아닌 게임
 
 const remembered = k => {
   try { return JSON.parse(store.get(k, "[]")); } catch { return []; }
@@ -1089,6 +1089,8 @@ async function savePlay(entry, photos, removed, editId, resetLiveTimer, again = 
     }
     if (again) nextRound(entry);
     say(again ? "저장했어요. 다음 판 점수만 넣어 주세요." : editId ? "플레이 기록을 수정했어요." : "플레이 기록을 저장했어요.");
+    // 정리함에 없는 게임이면 맥미니에 기본 정보를 조용히 부탁한다 (한 번 실패한 이름은 다시 안 보냄)
+    if (!findGameByNameOrId(entry.game, entry.game_id) && !APP.reqs.some(r => (r.type === "played" || r.type === "add") && nz(r.name) === nz(entry.game))) requestPlayed(entry.game);
   } catch (err) {
     prog("fail", "저장하지 못했어요", 0.4, err.message);
   }
