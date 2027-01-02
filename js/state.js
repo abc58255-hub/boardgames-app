@@ -333,7 +333,7 @@ export const starHtml = r => r ? `${"★".repeat(Math.floor(r))}${r % 1 ? `<span
 
 // ---- 플레이 기록으로 본 성향: AI 없이, 게임별 평균 별점을 그 게임의 메커니즘·웨이트·시간에 나눠 담아 평균 ----
 // 같은 메커니즘을 다르게 적은 이름 (띄어쓰기 제거 후 비교)
-const MECH_SAME = { 일꾼배치: "일꾼놓기", 오픈드래프팅: "오픈드래프트", 타일놓기: "타일배치", 행동포인트: "액션포인트", 다양한플레이어능력: "플레이어별특수능력", 가변플레이어능력: "플레이어별특수능력", 가변셋업: "변화하는게임세팅" };
+const MECH_SAME = { 셋컬렉션: "세트컬렉션", 일꾼배치: "일꾼놓기", 오픈드래프팅: "오픈드래프트", 타일놓기: "타일배치", 행동포인트: "액션포인트", 다양한플레이어능력: "플레이어별특수능력", 가변플레이어능력: "플레이어별특수능력", 가변셋업: "변화하는게임세팅" };
 const MECH_SKIP = new Set(["솔로", "솔로게임"]); // 혼자/여럿이는 따로 본다
 const avgOf = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length * 10) / 10 : null;
 const gameOfPlay = p => APP.games.find(g => g.id === p.game_id) || APP.games.find(g => nz(g.name_ko) === nz(p.game));
